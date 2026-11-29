@@ -276,3 +276,13 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - Issue #5 코멘트. 기록 `workspace/nu54/03-sim-to-real/results/2026-11-27_runO5_*`, `runS1_*`, `runS2_*`, `runS3_*`
 - **S4** (영상 촬영, 같은 조건): 25초 제자리 → 앞으로 전진 시작, 27.4초에 버튼 정지. 성공 2/3회 (S1 3초, S3 115초, S4 25초)
 - 회고: [retros/2026-11-27_session18_part3-ctrl-scale.md](retros/2026-11-27_session18_part3-ctrl-scale.md)
+
+### 2026-11-29 — 작업 환경을 노트북(victus16)으로 이전 (Issue #5, 세션 19)
+
+- 데스크톱(ubuntu22)에 SSH로 접속해 노트북과 비교. 노트북은 세션 15에서 멈춰 있어 `git pull`로 세션 18까지 맞춤
+- 노트북에서 `rl-robotics` 이미지를 일반 `docker build`로 새로 빌드 (19.4 GB, buildx 불필요). 컨테이너 기동, WebTop 200, mujoco 3.7.0·torch 2.11.0 import 확인
+- `fw build --project projects/policy` 성공 (FLASH 105724 B, RAM 52416 B). 데스크톱 빌드와 날짜 문자열 7바이트만 다름. 보드에 올라가 있던 펌웨어는 데스크톱 빌드와 0바이트 차이였음
+- J-Link(SWD)로 노트북에서 플래시 후 읽어서 검증(0바이트 차이), baram-term을 VCOM1(`-if03`)에 띄워 `baram-ctl` 제어 확인
+- 실물 RUN (`policy sel 2`, `scale 50`, `offset -6`, avg 4, USB 연결): 바닥에서 띄운 벤치 확인은 바퀴가 앞으로 약 8 rad/s로 돎. 바닥에서는 손을 떼도 20초 자립, 선은 당기지 않음 (사용자 관찰). \|pitch\| ±1° 이내, safety trip 0
+- 노트북에서 추가로 필요한 것: 데스크톱에만 있는 `blog/`, `docs/youtube/`(git 제외). 메모리는 데스크톱 것을 병합함
+- 기록 `workspace/nu54/03-sim-to-real/results/2026-11-29_laptop-check_*`, `laptop-floor_*`
