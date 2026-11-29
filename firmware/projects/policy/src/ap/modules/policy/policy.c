@@ -179,8 +179,10 @@ bool policyInit(void)
 
 static void actorForward(uint8_t sel, const float *obs, float *action)
 {
-  if (sel == 1) actorPhase1Forward(obs, action);
-  else          actorPhase2Forward(obs, action);
+  if      (sel == 1) actorPhase1Forward(obs, action);
+  else if (sel == 3) actorDrForward(obs, action);
+  else if (sel == 4) actorDr2Forward(obs, action);
+  else               actorPhase2Forward(obs, action);
 }
 
 static inline uint32_t cycToUs(uint32_t cyc)
@@ -558,14 +560,18 @@ static void runTest(uint32_t repeat)
     { 0.05f,  0.5f,  1.0f, 1.0f},
     { 0.00f, -0.3f, -2.0f, 3.0f},
   };
-  static const float ref[2][5][POLICY_ACTION_SIZE] = {
+  static const float ref[POLICY_MODEL_MAX][5][POLICY_ACTION_SIZE] = {
     {{ 0.04430f,  0.08889f}, { 0.27906f,  0.36005f}, {-0.19263f, -0.18759f},
      { 0.63721f,  0.74041f}, {-0.08843f, -0.04331f}},
     {{ 0.01931f,  0.02575f}, { 0.32094f,  0.29906f}, {-0.27946f, -0.24170f},
      { 0.59209f,  0.59308f}, { 0.41244f, -0.45133f}},
+    {{-0.02319f, -0.01432f}, { 0.21799f,  0.21624f}, {-0.27852f, -0.25085f},
+     { 0.60937f,  0.61324f}, { 0.11829f, -0.02545f}},   // sel 3 : Part 4 DR phase 7 (2026-11-29)
+    {{-0.06244f, -0.02756f}, { 0.09997f,  0.10925f}, {-0.19821f, -0.14528f},
+     { 0.78599f,  0.78438f}, { 0.33601f, -0.02115f}},   // sel 4 : Part 4 DR phase 9b2 (2026-11-29)
   };
 
-  for (uint8_t sel = 1; sel <= 2; sel++)
+  for (uint8_t sel = 1; sel <= POLICY_MODEL_MAX; sel++)
   {
     float    max_err = 0.0f;
     char     b[4][16];
@@ -627,14 +633,14 @@ void cliPolicy(cli_args_t *args)
     {
       cliPrintf("stop first\n");
     }
-    else if (sel == 1 || sel == 2)
+    else if (sel >= 1 && sel <= POLICY_MODEL_MAX)
     {
       model_sel = (uint8_t)sel;
       cliPrintf("model phase%d\n", model_sel);
     }
     else
     {
-      cliPrintf("sel 1|2\n");
+      cliPrintf("sel 1|2|3|4\n");
     }
     ret = true;
   }
@@ -802,7 +808,7 @@ void cliPolicy(cli_args_t *args)
   {
     cliPrintf("policy info\n");
     cliPrintf("policy test [repeat]\n");
-    cliPrintf("policy sel 1|2\n");
+    cliPrintf("policy sel 1|2|3|4 (3 = Part 4 DR phase 7, 4 = DR + position penalty)\n");
     cliPrintf("policy vel raw|avg [n]|zero\n");
     cliPrintf("policy offset [deg]\n");
     cliPrintf("policy scale [duty%%]\n");

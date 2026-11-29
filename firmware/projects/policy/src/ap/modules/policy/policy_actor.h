@@ -9,5 +9,9 @@
 
 void actorPhase1Forward(const float *obs, float *action);
 void actorPhase2Forward(const float *obs, float *action);
+void actorDrForward(const float *obs, float *action);       // Part 4 도메인 랜덤화 (sel 3, 은닉 32)
+void actorDr2Forward(const float *obs, float *action);      // Part 4 DR + 오프셋 ±0.15 + 위치 벌점 (sel 4, 은닉 32)
+
+#define POLICY_MODEL_MAX    4
 
 #endif

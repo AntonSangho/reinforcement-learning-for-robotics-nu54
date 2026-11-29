@@ -7,7 +7,9 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 
 - 현재 Part: **3 (Sim → Real)**, Issue #5. 세션 15에 USB를 꽂은 채 손 떼고 10\~20초 섬. **세션 16에 외부 버튼(P1.09)·상태 LED(P2.09)로 USB 없이 시작**, 재부팅(J2 스위치 선)과 모터 A 엔코더 오배선을 고침. USB 없이 손을 완전히 떼면 서지 못함 (D1-4는 약 3초 뒤 뒤로 가속하다 넘어짐, D1-6 사용자 확인). **세션 17: 균형점 IMU pitch ≈ +9.5°, `policy offset` 시험(O1\~O3)** · **세션 18: `policy scale 50` + offset −6으로 USB 없이 손 떼고 115초 자립** (같은 조건 S1은 3초) · **세션 20: 재현성 5회 중 3회 60초 이상**(실패 1회는 앞으로 돌진), I2C 0.5초 멈춤을 펌웨어에서 고침 · Part 2.5(#4)는 해석만 남음 · Part 1(#2)은 `rl-notes.md` 답만 남음 · HW 브링업 #9는 안전 펌웨어, 보드 전원 VEXT, 치수까지 완료, **2026-11-25 빵판 제거 재배선**
 - **내 모델 PPO 학습 완료** (세션 14): 1·2단계 모두 50초 버팀, `actor.onnx`는 `workspace/nu54/02-balance-bot-with-ppo/results/phase2/`. 해석(`experiments.md` Part 2.5)과 `rl-notes` 답은 남음
-- 다음 할 일: Part 3(#5) — 재현성 해석(`experiments.md` 재현성 표), 영상 체크(S4 영상을 쓸지), §4 체크. 남은 실패 모드인 돌진(바퀴 속도 되먹임 + 실물 모터가 시뮬레이션보다 약 20 % 셈)은 펌웨어 보정과 **Part 4(#6) 모터 세기 랜덤화** 중 고른다 (회고 20 §5)
+- **Part 4(#6) 진행 중** (세션 21): DR 정책(은닉 32)을 **펌웨어 보정 없이**(offset 0, scale 60) 실물에서 시험. `policy sel 4`(9b2: pitch 오프셋 ±0.15 rad + 위치 벌점 0.05)가 **6번 모두 넘어지지 않음** (60 s 1회 + 40초 기준 5/5), 약 2 cm/s로 앞으로 흐름. 결과 `workspace/nu54/04-domain-randomization/results/`
+- 다음 할 일: Part 4 — `experiments.md` 해석 칸과 `rl-notes.md` Part 4 질문(왜 앞으로 흐르나), 넓은 곳에서 sel 4 60초 반복, 밀기 회복 재학습(지금은 0.1 s 2 N에 넘어짐, 시뮬레이션). Part 3(#5)에 남은 것: 재현성 해석, 영상, §4 체크
+- **Part 6(#8) BLE 경로 시작** (세션 22): policy 펌웨어에 BLE NUS(`NU54-BAL`), OnePlus 3T + nRF Toolbox에서 CLI 명령 실행, 연결 중 5 ms 루프 overrun 0. 다음은 `policy cmd` + 타임아웃 (Part 4·5와 나란히 진행 가능)
 - 팀 일정: 10/14 오프라인 모임(모터 도착, 부품 확인, HW 담당과 기구 정보 논의) · **11/25 최종 발표**
 
 ## 결정 사항
@@ -36,6 +38,11 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 | 2026-10-06 | 블로그 초안(`blog/`)은 git에 넣지 않음 (`.gitignore`, 기존 Part 초안도 추적 해제) | 블로그 내용은 외부 블로그에만 둠. README에는 게시 URL만 링크 |
 | 2026-11-24 | USB 없이 시험할 때 시작·정지는 외부 버튼 P1.09(P4-7), 상태는 파란 LED P2.09(P2-23, RUN이면 켜짐) | P1.09는 SW2 핀이라 풀업·인터럽트가 이미 있고, P2.09는 남은 마지막 LED 핀 |
 | 2026-11-23 | 실물 정책의 바퀴 속도 관측은 최근 20 ms(4주기) 틱 합으로 (`policy vel avg 4`, 기본값) | 5 ms 틱 차이는 틱 1개 = 0.84 rad/s 계단이라 정책 출력이 튀어 떨림 (세션 15 시험 A·B·C2) |
+| 2026-11-29 | Part 3의 남은 돌진은 펌웨어 보정 대신 **Part 4(#6) 도메인 랜덤화 재학습**으로 푼다 | 펌웨어 값은 이 로봇·배터리 상태에만 맞고, 모터 세기 차이(약 20 %)·pitch 오프셋 등을 정책이 견디게 하는 것이 튜토리얼 흐름이자 익힐 개념 (세션 21, 사용자 결정) |
+| 2026-11-29 | Part 4 정책은 은닉 **32**, 실물 시험은 **보정 끔**(offset 0, scale 60) | 튜토리얼이 16을 DR에 작다고 했고, DR이 보정을 대신하는지 보려고 (세션 21, 사용자 결정) |
+| 2026-11-29 | 실물 RUN은 버튼 전에 safety pitch를 여러 번 읽어 **±3° 안에 가만히** 있을 때 시작, 여러 RUN은 `policy_run_watch_multi.sh`로 매번 dump | 시작 직후 앞으로 돌던 RUN이 1.7 s 안에 넘어졌고, 버튼을 여러 번 누르면 dump가 덮어써짐 (세션 21) |
+| 2026-11-29 | Part 6 조종 경로는 policy 펌웨어에 **BLE NUS**를 붙여 CLI부터 시험, 휴대폰은 OnePlus 3T(Android 9) | nu54v-dk `ble_nus`를 그대로 재사용, 앱 없이 nRF Toolbox로 경로·루프 영향을 먼저 확인 (세션 22) |
+| 2026-11-29 | CLI는 CR과 **LF 둘 다 Enter**로 받음 (CR+LF는 한 번) | nRF Toolbox 등 BLE 터미널은 LF를 보냄 (세션 22) |
 
 ## 기록
 
@@ -297,3 +304,32 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - 운영: 안내가 모호해 R2는 버튼을 누르지 않고 기다림 → R3부터 **정지는 Claude가 감시 스크립트로 60초에 CLI 정지**. RUN 중 dump하면 링버퍼가 섞임 → 정지 뒤 dump. R3·R5는 공간 부족 → 앞을 1 m 이상 비움. J-Link 케이블은 R4부터 뺌
 - 기록 `workspace/nu54/03-sim-to-real/results/2026-11-29_runR1\~R7_*`, `experiments.md` "재현성 (세션 20)" (해석 칸은 사용자). Issue #5 코멘트
 - 회고: [retros/2026-11-29_session20_part3-repeatability.md](retros/2026-11-29_session20_part3-repeatability.md)
+
+### 2026-11-29 — IMU 실패 원인, Part 4 도메인 랜덤화, 보정 없이 실물 자립 (Issue #5 → #6, 세션 21)
+
+- **IMU 읽기 실패 원인** (#5): 바퀴를 띄우고 DRY + safety로 초당 약 300회 읽기. 모터 끔 3분 0회 · 30 % 일정 3분 0회 · ±40 % 방향 전환 2분 1회 → 일정하게 도는 모터 잡음은 원인 아님. 남은 후보: 바닥 하중 전류, 빠른 방향 전환, 선 흔들림 (`hardware.md` §5-6)
+- 결정: Part 3의 남은 돌진은 펌웨어 보정 대신 Part 4 재학습으로 (예측 5/5)
+- **DR env·노트북 복사** (`workspace/nu54/04-domain-randomization/`): 원본 + 에피소드마다 pitch 오프셋, 펌웨어와 같은 엔코더식 바퀴 속도(1496틱, 20 ms 평균). 은닉 32, 7단계, 모터 세기 0.9\~1.3, 오프셋 ±0.1 rad. 원문은 web-fetch로 일부만 읽힘 (숫자는 원본 노트북 코드)
+- **학습은 데스크톱(ubuntu22, 192.168.124.106)에서 헤드리스** (`NU54_RENDER=0`, `jupyter nbconvert --execute`), 약 5100 step/s로 7단계 51분. 결과는 rsync로 노트북에. 데스크톱은 18:07부터 응답 없음 → 후속 학습은 노트북에서 3개 병렬(단계당 약 7분)
+- 예측 "3단계 시작 직후 가장 크게 떨어짐" → 실제는 단계 중간\~끝, 6단계 끝에 크게 무너짐 (마지막 20 에피소드 1399)
+- **시뮬레이션 견고성** (`eval_robustness.py`, 평균 행동): 넘어짐 세션 14 정책 26/45 → 7단계 2/45
+- 펌웨어 `policy sel 3`(7단계)·`sel 4`(9b2) 추가, 추론 약 315\~330 µs, DRY overrun 0. **앱 세션(세션 22)이 같은 `firmware/projects/policy`에 BLE를 넣어** 빌드에 섞임 (FLASH 105 → 253 KB). 앱 세션이 올린 이미지에는 sel 3이 없어 다시 플래시
+- **실물 sel 3** (offset 0, scale 60): 버틴 RUN 모두 정책 pitch −0.04\~−0.13 rad로 앞으로 흐름, 외란 없는 4번 중 2번은 시작 1.7 s 안에 앞으로 넘어짐 (손 뗀 직후 pitch rate가 계속 +). 밀친 DR2는 바퀴가 0.5 s 주기로 오가다 넘어짐. 시뮬레이션에서 오프셋 −0.12 rad를 넣으면 같은 흐름 (+1.95 rad/s)
+- **후속 학습** (7단계 best에서, 오프셋 ±0.15): 위치 벌점 0.001(8)·0.01(9a)·0.05(9b)·0.2(9c)·9b에서 한 번 더(9b2). 범위만 넓힌 8은 넘어짐 30/75로 나빠짐 (예측 "흐름 비슷"), **9b2는 0/75, 흐름 약 27 %**
+- **실물 sel 4 (9b2, 보정 없음)**: 예측 "덜 흐름", "5/5" → **60 s 1회 + 40초 기준 5/5, 6번 모두 넘어지지 않음**, 약 1.6\~2.8 cm/s. 공간(약 1.2 m) 때문에 40초 기준으로 바꿈
+- **밀기 회복** (시뮬레이션): 0.1 s 동안 2 N에 7단계는 버팀, 9b2는 넘어짐. 학습 때 밀기는 0.3 N × 5 ms
+- 운영: 버튼 전 safety pitch를 여러 번 읽어 ±3° 확인, `firmware/scripts/policy_run_watch_multi.sh`(RUN마다 자동 dump), RUN 전 점검에서 **J2가 두 번 꺼져 있었음**, J-Link `Target voltage too low` = 케이블이 보드에서 빠짐, CLI 정지 시점에 사용자가 잡아야 함
+- `rl-notes.md` Part 4 질문 추가 (왜 앞으로 흐르나). `experiments.md` 해석 칸은 사용자
+- 기록 `workspace/nu54/04-domain-randomization/results/` (phase1\~9b2, `real/`, `eval*.txt`), Issue #5·#6 코멘트
+- 회고: [retros/2026-11-29_session21_part4-domain-randomization.md](retros/2026-11-29_session21_part4-domain-randomization.md)
+
+### 2026-11-29 — Part 6 BLE NUS를 policy 펌웨어에 추가, 휴대폰에서 CLI 시험 (Issue #8, 세션 22)
+
+- 휴대폰 검토: OnePlus 3T(A3003, OxygenOS 9.0.6 = Android 9, API 28), BT 4.2 LE → Flutter·BLE 가능, 1M PHY만. Android 9는 BLE 스캔에 위치 권한 + 위치 ON 필요
+- 원문 Part 6 코드 확인: **WiFi AP + WebSocket + 브라우저 썸스틱**(Web Bluetooth 아님), `{vel, yaw}` −1\~1을 50 ms마다, 끊기면 0, 관측 6개(Part 5 명령 조건 정책). Issue #8 본문 수정
+- **펌웨어**: nu54v-dk `ble_nus`의 BLE 드라이버·cli_mgr 채널 전환·`firmware/conf/ble*.conf`를 `projects/policy`에 복사, 광고 이름 `NU54-BAL`. `cli.c`가 LF도 Enter로 받게 수정. FLASH 242 KB, RAM 80 KB. J-Link 플래시 (세션 21의 `policy sel 3` 변경도 함께 올라감)
+- **시험** (adb로 휴대폰 화면 캡처·조작, `~/Android/Sdk/platform-tools/adb`): nRF Connect 4.29는 쓰기 창이 텍스트만이라 CR을 못 붙이고, MTU 요청이 없으면 20 B 넘는 쓰기가 `GATT REQ NOT SUPPORTED` → **nRF Toolbox(UART)** 로 바꿔 `policy info`·`dry`·`stop` 실행 확인. 연결 30 ms / 감시 4 s, MTU 244(Toolbox 요청), 데이터 길이 123
+- **루프 영향** (`policy dry`, 모터 꺼짐): 연결 없음 10.6 s 주기 4460\~5100 µs·작업 최대 788 µs → 휴대폰 연결 24.6 s 4143\~5155 µs·864 µs, 둘 다 overrun 0·imu fail 0. 20 Hz 명령·RUN 중은 아직
+- 운영: 휴대폰 adb는 USB 모드를 "파일 전송(MTP)"으로 바꿔야 권한이 생김(udev 규칙 없음). 연결은 하나만이라 nRF Connect가 쥐고 있으면 광고가 멈춤 → 앱 강제 종료로 해제. 휴대폰 연결 중 시리얼로 보낸 첫 명령은 채널 전환에 묻힐 수 있음
+- Issue #8 본문·코멘트 갱신
+- 회고: [retros/2026-11-29_session22_part6-ble-nus.md](retros/2026-11-29_session22_part6-ble-nus.md)
