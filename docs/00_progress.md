@@ -5,9 +5,9 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 
 ## 지금 상태
 
-- 현재 Part: **3 (Sim → Real)**, Issue #5. 세션 15에 USB를 꽂은 채 손 떼고 10\~20초 섬. **세션 16에 외부 버튼(P1.09)·상태 LED(P2.09)로 USB 없이 시작**, 재부팅(J2 스위치 선)과 모터 A 엔코더 오배선을 고침. USB 없이 손을 완전히 떼면 서지 못함 (D1-4는 약 3초 뒤 뒤로 가속하다 넘어짐, D1-6 사용자 확인). **세션 17: 균형점 IMU pitch ≈ +9.5°, `policy offset` 시험(O1\~O3)** · **세션 18: `policy scale 50` + offset −6으로 USB 없이 손 떼고 115초 자립** (같은 조건 S1은 3초, 재현성 미확인) · Part 2.5(#4)는 해석만 남음 · Part 1(#2)은 `rl-notes.md` 답만 남음 · HW 브링업 #9는 안전 펌웨어, 보드 전원 VEXT, 치수까지 완료, **2026-11-25 빵판 제거 재배선**
+- 현재 Part: **3 (Sim → Real)**, Issue #5. 세션 15에 USB를 꽂은 채 손 떼고 10\~20초 섬. **세션 16에 외부 버튼(P1.09)·상태 LED(P2.09)로 USB 없이 시작**, 재부팅(J2 스위치 선)과 모터 A 엔코더 오배선을 고침. USB 없이 손을 완전히 떼면 서지 못함 (D1-4는 약 3초 뒤 뒤로 가속하다 넘어짐, D1-6 사용자 확인). **세션 17: 균형점 IMU pitch ≈ +9.5°, `policy offset` 시험(O1\~O3)** · **세션 18: `policy scale 50` + offset −6으로 USB 없이 손 떼고 115초 자립** (같은 조건 S1은 3초) · **세션 20: 재현성 5회 중 3회 60초 이상**(실패 1회는 앞으로 돌진), I2C 0.5초 멈춤을 펌웨어에서 고침 · Part 2.5(#4)는 해석만 남음 · Part 1(#2)은 `rl-notes.md` 답만 남음 · HW 브링업 #9는 안전 펌웨어, 보드 전원 VEXT, 치수까지 완료, **2026-11-25 빵판 제거 재배선**
 - **내 모델 PPO 학습 완료** (세션 14): 1·2단계 모두 50초 버팀, `actor.onnx`는 `workspace/nu54/02-balance-bot-with-ppo/results/phase2/`. 해석(`experiments.md` Part 2.5)과 `rl-notes` 답은 남음
-- 다음 할 일: Part 3(#5) — scale 50 · offset −6으로 같은 조건 3\~5회 반복해 성공률 확인, 실물 영상 촬영. 돌진(바퀴 속도 되먹임 + 실물 모터가 시뮬레이션보다 약 20 % 셈)은 펌웨어 보정과 Part 4(#6) 모터 세기 랜덤화 중 고른다 (회고 18 §5)
+- 다음 할 일: Part 3(#5) — 재현성 해석(`experiments.md` 재현성 표), 영상 체크(S4 영상을 쓸지), §4 체크. 남은 실패 모드인 돌진(바퀴 속도 되먹임 + 실물 모터가 시뮬레이션보다 약 20 % 셈)은 펌웨어 보정과 **Part 4(#6) 모터 세기 랜덤화** 중 고른다 (회고 20 §5)
 - 팀 일정: 10/14 오프라인 모임(모터 도착, 부품 확인, HW 담당과 기구 정보 논의) · **11/25 최종 발표**
 
 ## 결정 사항
@@ -286,3 +286,14 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - 실물 RUN (`policy sel 2`, `scale 50`, `offset -6`, avg 4, USB 연결): 바닥에서 띄운 벤치 확인은 바퀴가 앞으로 약 8 rad/s로 돎. 바닥에서는 손을 떼도 20초 자립, 선은 당기지 않음 (사용자 관찰). \|pitch\| ±1° 이내, safety trip 0
 - 노트북에서 추가로 필요한 것: 데스크톱에만 있는 `blog/`, `docs/youtube/`(git 제외). 메모리는 데스크톱 것을 병합함
 - 기록 `workspace/nu54/03-sim-to-real/results/2026-11-29_laptop-check_*`, `laptop-floor_*`
+
+### 2026-11-29 — 재현성 시험, I2C 0.5초 멈춤 수정 (Issue #5, 세션 20)
+
+- 예측 (사용자): 같은 조건(phase2, scale 50, offset −6, avg 4) 5회 중 **2\~3회** 60초 이상. 조건은 **USB 꽂은 채** (S1\~S4는 USB 없음)
+- RUN 전 점검: 모터 A +2609 / B +2665틱 (2.1 %), 두 바퀴 앞으로 (사용자 눈 확인)
+- **R1**: 18초 제자리 뒤 갑자기 뒤로 넘어짐. 마지막 기록도 pitch 0.000 → `policy info` **period 최대 500276 µs, overrun 1**, `imu fail` +2. 원인: Zephyr nRF I2C 전송 타임아웃 기본 500 ms (`CONFIG_I2C_NRFX_TRANSFER_TIMEOUT`), 우리 `i2cReadBytes()`는 timeout 인자를 쓰지 않음 → IMU 읽기가 한 번 막히면 제어 루프가 0.5초 멈추고, 실패 처리로 duty 0
+- **펌웨어**: `prj.conf`에 타임아웃 3 ms (타임아웃이면 드라이버가 버스 복구), `policy.c`는 IMU 실패 1\~2회면 직전 duty 유지, 3회 연속이면 0, 못 읽은 step만큼 자이로 dt 보정, `policy info`에 `run max`. 빌드(FLASH 105816 B) → J-Link 플래시·verify → DRY overrun 0
+- **R2\~R7** (수정 뒤): R2 86초 뒤 기댐 ✅ · R3 무효(공간 부족) · R4 12초 앞으로 돌진 ❌ · R5 55.7초 장애물로 중단 · R6 60초 ✅ (0.00 m) · R7 67초 ✅ (0.00 m) → **5회 중 3회 성공, 예측과 같음**. 수정 뒤 `imu fail` 최대 8회(연속 최대 2)에도 overrun 0
+- 운영: 안내가 모호해 R2는 버튼을 누르지 않고 기다림 → R3부터 **정지는 Claude가 감시 스크립트로 60초에 CLI 정지**. RUN 중 dump하면 링버퍼가 섞임 → 정지 뒤 dump. R3·R5는 공간 부족 → 앞을 1 m 이상 비움. J-Link 케이블은 R4부터 뺌
+- 기록 `workspace/nu54/03-sim-to-real/results/2026-11-29_runR1\~R7_*`, `experiments.md` "재현성 (세션 20)" (해석 칸은 사용자). Issue #5 코멘트
+- 회고: [retros/2026-11-29_session20_part3-repeatability.md](retros/2026-11-29_session20_part3-repeatability.md)

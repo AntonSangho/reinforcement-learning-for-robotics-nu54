@@ -47,6 +47,7 @@
 #define POLICY_ENC_TICKS_PER_REV  1496.0f     // 11 PPR x4 x 34
 #define POLICY_CTRL_TO_DUTY_X10   600         // ctrl 1.0 = duty 60.0 % (nu54.xml gear 0.165 의 기준)
 #define POLICY_TIP_RAD            0.79f       // 원본 TIP_THRESHOLD (45°), safety 와 같은 기준
+#define POLICY_IMU_FAIL_HOLD      3           // IMU 를 이 횟수 연속으로 못 읽으면 모터 0 (그 전에는 직전 duty 유지, 3 x 5 ms)
 #define POLICY_VEL_AVG_MAX        20          // 바퀴 속도 평균 창 최대 (주기 수, 100 ms)
 
 #define POLICY_BTN                _DEF_BUTTON1      // SW1 (P1.13)
@@ -104,6 +105,7 @@ typedef struct
   uint32_t step;
   uint32_t overrun;                           // 5 ms 안에 못 끝나 다음 주기를 놓친 횟수
   uint32_t imu_fail;
+  uint32_t imu_fail_run_max;                  // 연속 실패 최대 횟수
   uint32_t period_us_min;
   uint32_t period_us_max;
   uint32_t infer_us_max;
@@ -229,6 +231,7 @@ void policyThread(void *arg1, void *arg2, void *arg3)
     int32_t  hist_l[POLICY_VEL_AVG_MAX + 1];    // 최근 엔코더 값 (hist[0] = 가장 최근)
     int32_t  hist_r[POLICY_VEL_AVG_MAX + 1];
     uint32_t hist_cnt  = 0;
+    uint32_t imu_miss  = 0;                     // 연속 IMU 실패 횟수 (자이로 적분 dt 보정)
 
     k_sem_take(&start_sem, K_FOREVER);
 
@@ -267,7 +270,10 @@ void policyThread(void *arg1, void *arg2, void *arg3)
       if (!(imuUpdate() && imuGetData(&d)))
       {
         stat.imu_fail++;
-        if (mode == MODE_RUN)
+        imu_miss++;
+        if (imu_miss > stat.imu_fail_run_max) stat.imu_fail_run_max = imu_miss;
+        // 한두 번 실패는 직전 duty 를 그대로 둔다 (갑자기 0 이 되면 그 자체로 넘어짐)
+        if (mode == MODE_RUN && imu_miss >= POLICY_IMU_FAIL_HOLD)
         {
           motorSetX10(POLICY_MOTOR_LEFT, 0);
           motorSetX10(POLICY_MOTOR_RIGHT, 0);
@@ -279,7 +285,9 @@ void policyThread(void *arg1, void *arg2, void *arg3)
       float pitch_rate = ((float)d.gy_mdps / 1000.0f) * DEG_TO_RAD;
 
       accel_pitch = -atan2f((float)d.ax_mg, (float)d.az_mg);
-      pitch       = POLICY_ALPHA * (pitch + pitch_rate * POLICY_DT) + (1.0f - POLICY_ALPHA) * accel_pitch;
+      // 못 읽은 step 만큼 자이로를 더 적분한다 (실패가 없으면 POLICY_DT 그대로)
+      pitch       = POLICY_ALPHA * (pitch + pitch_rate * POLICY_DT * (float)(1 + imu_miss)) + (1.0f - POLICY_ALPHA) * accel_pitch;
+      imu_miss    = 0;
 
       int32_t enc_l = encGetCount(POLICY_ENC_LEFT);
       int32_t enc_r = encGetCount(POLICY_ENC_RIGHT);
@@ -525,7 +533,8 @@ static void printInfo(void)
   cliPrintf("model phase%d, mode %s, last stop %s\n", model_sel, mode_str[mode], stop_reason);
   if (vel_mode == VEL_AVG) cliPrintf("vel avg %d (%d ms)\n", vel_avg_n, vel_avg_n * POLICY_PERIOD_MS);
   else                     cliPrintf("vel %s\n", vel_str[vel_mode]);
-  cliPrintf("step %u, overrun %u, imu fail %u\n", (unsigned)stat.step, (unsigned)stat.overrun, (unsigned)stat.imu_fail);
+  cliPrintf("step %u, overrun %u, imu fail %u (run max %u)\n", (unsigned)stat.step, (unsigned)stat.overrun,
+            (unsigned)stat.imu_fail, (unsigned)stat.imu_fail_run_max);
   cliPrintf("period %u ~ %u us, work max %u us\n",
             (unsigned)(stat.period_us_min == UINT32_MAX ? 0 : stat.period_us_min),
             (unsigned)stat.period_us_max, (unsigned)stat.work_us_max);
