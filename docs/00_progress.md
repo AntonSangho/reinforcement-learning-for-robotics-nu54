@@ -333,3 +333,29 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - 운영: 휴대폰 adb는 USB 모드를 "파일 전송(MTP)"으로 바꿔야 권한이 생김(udev 규칙 없음). 연결은 하나만이라 nRF Connect가 쥐고 있으면 광고가 멈춤 → 앱 강제 종료로 해제. 휴대폰 연결 중 시리얼로 보낸 첫 명령은 채널 전환에 묻힐 수 있음
 - Issue #8 본문·코멘트 갱신
 - 회고: [retros/2026-11-29_session22_part6-ble-nus.md](retros/2026-11-29_session22_part6-ble-nus.md)
+
+### 2026-11-29 — 블로그 초안: 내 로봇 모델링부터 도메인 랜덤화까지 (Part 2.5\~4)
+
+- 데스크톱에만 있던 `blog/tone.md`와 지난 초안 2편(HW 브링업, PID 외란 실험)을 노트북 `blog/`로 복사 (git 제외)
+- 초안 `blog/drafts/sim-to-real-balance.md`(+ 붙여 넣기용 `.txt`, 약 7700자): 한 편으로 (사용자 결정). FreeCAD 모델·관성·모터 맞춤 → PPO 2단계 → 보드에서 정책 실행 → 20 ms 바퀴 속도 → 버튼·배선 → offset·scale 보정, 115초 → I2C 3 ms → DR 7단계 → 위치 벌점 9b2, 보정 없이 6/6. 링크는 커밋 `5debda4` 기준
+- 영상 자리 2곳: 시뮬레이션 화면, 세션 18 S4 실물 (사용자 선택). 7단계 학습 곡선 캡처는 아직 없음
+- 게시 후 URL을 README 진행표(2.5·3·4 줄)에 링크할 것
+- 사용자 수정 반영: Part 2 건너뛴 문단 삭제, "튜토리얼"·Part 번호 언급 삭제(독자는 모름), 강조 인용구("…") 7개, 학습 곡선 읽기 절 추가(CSV 구간 통계: 30만 step까지 약 1초, 50만대 첫 50초, 90만 이후 전부 50초, 2단계 점수 9920 → 9950), 정책 루프 도식 `docs/images/policy_loop_5ms.svg·png` 추가, 흐름 줄이기 절 쉽게 다시 씀
+- `/humanize-korean` standard 경로(진단 + 윤문 1회): 연결어미 쉼표 z +5.46 → −0.52, 문자 변경률 3.8 %, golden PASS. 서법 경고 2건은 문장 분할이라 직접 확인 후 통과, 두 문장은 손으로 다듬음. 윤문 전 초안은 `blog/drafts/_workspace/2026-11-29-001-db09/draft_before_humanize.md`
+
+### 2026-11-29 — Part 5 명령 조건 학습, 실물에서 회전·속도 명령 (Issue #7, 세션 23)
+
+- **복사·수정** (`workspace/nu54/05-command-conditioning/`): `balance_bot_env_cmd.py` = 원본 + Part 4 NU54 변경(엔코더식 바퀴 속도, pitch 오프셋, 카메라). 노트북 `train_with_ppo_cmd_nu54.ipynb` = 원본 10단계, 은닉 48, env 4개, `NU54_RENDER`·`NU54_DEBUG`·`NU54_VEL_MAX`·`NU54_YAW_MAX`·`NU54_POS_PENALTY`
+- **명령 크기 (사용자 결정)**: vel 1 = 0.25 m/s, yaw 1 = 1.0 rad/s (원본 0.5·1.5). ctrl 1이면 바퀴 최대 약 12 rad/s = 0.46 m/s. sigma는 (내 최대 / 원본 최대)² 배 (0.025, 0.044)
+- DR 추가 시점: 6단계 엔코더식 바퀴 속도, 8단계 오프셋 ±0.15 + 위치 벌점 0.05 (Part 4 9b2), 9단계 모터 세기 0.9\~1.3
+- 예측: "+1이면 거의 목표 속도", "3단계 떨어졌다가 회복"
+- **학습**: 노트북 헤드리스 1시간 7분 (약 4600 step/s). 3단계 29076 → 21013 → 23917, 가장 크게 떨어진 것은 5단계(에피소드 중 명령 바꿈) 2089 → 24319
+- **명령 추종 (시뮬레이션, `eval_cmd_tracking.py`)**: 10단계 yaw 목표의 92\~97 %, 속도 24\~29 %, 9개 명령 모두 넘어지지 않음. 오프셋 −0.1이면 명령 0에서 +5.7 cm/s, +1이면 0.8 s에 넘어짐
+- **펌웨어**: `policy sel 5` (`actor_cmd.h`, 관측 6개 — sel 1\~4는 앞 4개만 읽음), `policy cmd <vel> <yaw>`·`cmd timeout <ms>`, 멈추면 cmd 0, dump·watch에 cmd 열. FLASH 266 KB, RAM 85 KB, 추론 약 680 µs, DRY overrun 0·작업 최대 1.5 ms. `policy test` 5개 정책 ONNX 일치. J-Link 플래시·verify
+- 스크립트: `firmware/scripts/policy_run_cmd_seq.sh` (시각별 cmd → CLI 정지 → dump), `policy_dump_summary.py` 11열 대응 (cmd·바퀴 차)
+- **실물** (offset 0, scale 60, USB, 모두 넘어지지 않음): 명령 0 → 5.5·7.1 cm/s 앞으로 (예측 "sel 4보다 더 흐름") · vel −0.3 → 6.8 cm/s (예측 "거의 제자리") · vel −1.0 → 3.3 cm/s (예측 "여전히 앞으로") · yaw ±0.5 두 번 → 엔코더 yaw +0.58\~0.60 / −0.54 rad/s, 사용자 "왼쪽으로 돌다 오른쪽으로" (예측 "느리다")
+- RUN 4 뒤 사용자가 버튼을 한 번 더 눌러 시작한 직후 **power-on 재부팅** (부팅 횟수 103, USB 연결 중) → sel 2로 돌아간 것을 `policy cmd`의 "ignored by this model"로 발견
+- 공간 약 1.2 m라 RUN마다 15\~23 s에서 버튼·CLI 정지
+- `rl-notes.md` Part 5 질문 5개, `experiments.md` Part 5 (해석 칸은 사용자), Issue #7 코멘트
+- 시연 계획 Issue [#12](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/12): 스스로 서기 + 회전 명령 중심 (앞뒤 조이스틱은 뺌), RL vs PID는 시뮬레이션 나란히 비교
+- 회고: [retros/2026-11-29_session23_part5-command.md](retros/2026-11-29_session23_part5-command.md)

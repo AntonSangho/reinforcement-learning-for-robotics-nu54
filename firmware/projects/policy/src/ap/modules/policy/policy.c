@@ -12,6 +12,9 @@
  *                  상보필터는 offset 에서 시작해 관측이 0 에서 시작하게 하고, 버튼 시작 각도도 offset 기준.
  *                  넘어짐(POLICY_TIP_RAD)·safety 는 IMU 각도 그대로.
  *     wheel_vel    5 ms 동안의 엔코더 틱 차이 → rad/s
+ *     cmd          (sel 5, Part 5) `policy cmd <vel> <yaw>` -1 ~ 1. 학습: vel 1 = 0.25 m/s 앞, yaw 1 = 1.0 rad/s (+ = 왼쪽, 반시계)
+ *                  sel 1~4 는 관측 4개라 cmd 를 읽지 않는다. 멈추면(어떤 이유든) 0 으로 돌아간다.
+ *                  `policy cmd timeout <ms>` (기본 0 = 끔) : 마지막 cmd 뒤 이 시간이 지나면 0 (Part 6 앱용)
  *   행동 [left, right] → [-1, 1] 로 자른 뒤 x ctrl_to_duty_x10 (기본 ctrl 1 = duty 60 %)
  *     배율 `policy scale <duty%>` (기본 60, 리셋하면 60) : ctrl 1 일 때의 duty.
  *     세션 18 바퀴 든 채 duty 30 % 2초: 실물 약 2600틱, 시뮬레이션 2170틱 → 실물 모터가 약 20 % 빠름.
@@ -120,12 +123,16 @@ static volatile uint8_t       vel_avg_n = 4;
 static const char * volatile  stop_reason = "-";
 static volatile float         pitch_offset = 0.0f;      // rad, `policy offset <deg>`
 static volatile int32_t       ctrl_to_duty_x10 = POLICY_CTRL_TO_DUTY_X10;  // `policy scale <duty%>`
+static volatile float         cmd_vel = 0.0f;           // `policy cmd <vel> <yaw>` (-1 ~ 1, sel 5 만 읽음)
+static volatile float         cmd_yaw = 0.0f;
+static volatile uint32_t      cmd_timeout_ms = 0;       // 0 = 끔
+static volatile int64_t       cmd_last_ms = 0;          // 마지막 `policy cmd` 시각
 
 static policy_snap_t   snap;
 static policy_stat_t   stat;
 static struct k_spinlock snap_lock;
 
-// RUN 기록 (int16 로 줄여 RAM 17 KB)
+// RUN 기록 (int16 로 줄여 RAM 22 KB)
 typedef struct
 {
   int16_t pitch_mrad;
@@ -133,6 +140,7 @@ typedef struct
   int16_t vel_x100[2];        // 정책에 넣은 값
   int16_t raw_x100[2];
   int16_t duty_x10[2];
+  int16_t cmd_x100[2];        // 정책에 넣은 cmd_vel, cmd_yaw (sel 5)
 } policy_log_t;
 
 static policy_log_t log_buf[POLICY_LOG_MAX];
@@ -182,6 +190,7 @@ static void actorForward(uint8_t sel, const float *obs, float *action)
   if      (sel == 1) actorPhase1Forward(obs, action);
   else if (sel == 3) actorDrForward(obs, action);
   else if (sel == 4) actorDr2Forward(obs, action);
+  else if (sel == 5) actorCmdForward(obs, action);
   else               actorPhase2Forward(obs, action);
 }
 
@@ -200,6 +209,8 @@ static void policyStop(const char *reason)
   mode = MODE_OFF;
   motorSetX10(POLICY_MOTOR_LEFT, 0);
   motorSetX10(POLICY_MOTOR_RIGHT, 0);
+  cmd_vel     = 0.0f;   // 다음 시작이 남은 명령으로 달려 나가지 않게
+  cmd_yaw     = 0.0f;
   stop_reason = reason;
 }
 
@@ -330,6 +341,15 @@ void policyThread(void *arg1, void *arg2, void *arg3)
         obs[3] = vel_raw_r;
       }
 
+      // 명령 (sel 5 만 읽는다). timeout 이 켜져 있고 마지막 cmd 뒤 그 시간이 지나면 0
+      if (cmd_timeout_ms > 0 && (k_uptime_get() - cmd_last_ms) > (int64_t)cmd_timeout_ms)
+      {
+        cmd_vel = 0.0f;
+        cmd_yaw = 0.0f;
+      }
+      obs[4] = cmd_vel;
+      obs[5] = cmd_yaw;
+
       // 추론
       uint32_t ti = k_cycle_get_32();
       actorForward(model_sel, obs, action);
@@ -387,6 +407,8 @@ void policyThread(void *arg1, void *arg2, void *arg3)
         p->raw_x100[1] = (int16_t)lroundf(vel_raw_r * 100.0f);
         p->duty_x10[0] = (int16_t)duty_x10[0];
         p->duty_x10[1] = (int16_t)duty_x10[1];
+        p->cmd_x100[0] = (int16_t)lroundf(obs[4] * 100.0f);
+        p->cmd_x100[1] = (int16_t)lroundf(obs[5] * 100.0f);
         log_cnt++;
       }
 
@@ -504,15 +526,15 @@ static void getSnap(policy_snap_t *p)
 static void printSnapHeader(void)
 {
   // vel_l/r : 정책에 넣은 값, raw_l/r : 5 ms 틱 차이
-  cliPrintf("%8s %8s %8s %8s %8s %6s %6s %8s %8s %6s %6s\n",
-            "ms", "pitch", "rate", "vel_l", "vel_r", "raw_l", "raw_r", "act_l", "act_r", "duty_l", "duty_r");
+  cliPrintf("%8s %8s %8s %8s %8s %6s %6s %8s %8s %6s %6s %6s %6s\n",
+            "ms", "pitch", "rate", "vel_l", "vel_r", "raw_l", "raw_r", "act_l", "act_r", "duty_l", "duty_r", "cmd_v", "cmd_y");
 }
 
 static void printSnap(const policy_snap_t *p)
 {
-  char b[10][16];
+  char b[12][16];
 
-  cliPrintf("%8u %8s %8s %8s %8s %6s %6s %8s %8s %6s %6s\n",
+  cliPrintf("%8u %8s %8s %8s %8s %6s %6s %8s %8s %6s %6s %6s %6s\n",
             (unsigned)(p->step * POLICY_PERIOD_MS),
             fmtF(b[0], 16, p->obs[0], 3),
             fmtF(b[1], 16, p->obs[1], 3),
@@ -523,7 +545,18 @@ static void printSnap(const policy_snap_t *p)
             fmtF(b[4], 16, p->action[0], 3),
             fmtF(b[5], 16, p->action[1], 3),
             fmtF(b[6], 16, (float)p->duty_x10[0] / 10.0f, 1),
-            fmtF(b[7], 16, (float)p->duty_x10[1] / 10.0f, 1));
+            fmtF(b[7], 16, (float)p->duty_x10[1] / 10.0f, 1),
+            fmtF(b[10], 16, p->obs[4], 2),
+            fmtF(b[11], 16, p->obs[5], 2));
+}
+
+static void printCmd(void)
+{
+  char b[2][16];
+
+  cliPrintf("cmd vel %s yaw %s (%s), timeout %u ms\n",
+            fmtF(b[0], 16, cmd_vel, 2), fmtF(b[1], 16, cmd_yaw, 2),
+            model_sel == POLICY_MODEL_CMD ? "used" : "ignored by this model", (unsigned)cmd_timeout_ms);
 }
 
 static void printInfo(void)
@@ -546,6 +579,7 @@ static void printInfo(void)
   cliPrintf("accel pitch %s rad\n", fmtF(b, sizeof(b), s.accel_pitch, 3));
   cliPrintf("pitch offset %s deg\n", fmtF(b, sizeof(b), pitch_offset * RAD_TO_DEG, 1));
   cliPrintf("ctrl scale 1 = duty %d %%\n", (int)(ctrl_to_duty_x10 / 10));
+  printCmd();
   printSnapHeader();
   printSnap(&s);
 }
@@ -553,12 +587,13 @@ static void printInfo(void)
 // 정지 상태 추론 시험 : ONNX(onnxruntime) 로 구한 값과 비교한다 (2026-11-23, 세션 15).
 static void runTest(uint32_t repeat)
 {
+  // 마지막 두 열(cmd)은 sel 5 만 읽는다 (sel 1~4 기준값은 앞 4개만으로 구한 그대로)
   static const float test_obs[5][POLICY_OBS_SIZE] = {
-    { 0.00f,  0.0f,  0.0f, 0.0f},
-    { 0.10f,  0.0f,  0.0f, 0.0f},
-    {-0.10f,  0.0f,  0.0f, 0.0f},
-    { 0.05f,  0.5f,  1.0f, 1.0f},
-    { 0.00f, -0.3f, -2.0f, 3.0f},
+    { 0.00f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f},
+    { 0.10f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f},
+    {-0.10f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f},
+    { 0.05f,  0.5f,  1.0f, 1.0f, 0.5f,  0.0f},
+    { 0.00f, -0.3f, -2.0f, 3.0f, 0.0f, -1.0f},
   };
   static const float ref[POLICY_MODEL_MAX][5][POLICY_ACTION_SIZE] = {
     {{ 0.04430f,  0.08889f}, { 0.27906f,  0.36005f}, {-0.19263f, -0.18759f},
@@ -569,6 +604,8 @@ static void runTest(uint32_t repeat)
      { 0.60937f,  0.61324f}, { 0.11829f, -0.02545f}},   // sel 3 : Part 4 DR phase 7 (2026-11-29)
     {{-0.06244f, -0.02756f}, { 0.09997f,  0.10925f}, {-0.19821f, -0.14528f},
      { 0.78599f,  0.78438f}, { 0.33601f, -0.02115f}},   // sel 4 : Part 4 DR phase 9b2 (2026-11-29)
+    {{-0.07331f, -0.05893f}, { 0.25043f,  0.29096f}, {-0.38463f, -0.39042f},
+     { 0.49940f,  0.55242f}, { 0.30459f, -0.95837f}},   // sel 5 : Part 5 cmd phase 10 (2026-11-29)
   };
 
   for (uint8_t sel = 1; sel <= POLICY_MODEL_MAX; sel++)
@@ -640,7 +677,7 @@ void cliPolicy(cli_args_t *args)
     }
     else
     {
-      cliPrintf("sel 1|2|3|4\n");
+      cliPrintf("sel 1|2|3|4|5\n");
     }
     ret = true;
   }
@@ -721,6 +758,28 @@ void cliPolicy(cli_args_t *args)
     ret = true;
   }
 
+  // policy cmd [vel yaw] | cmd timeout <ms> : 명령 (sel 5). -1 ~ 1, vel 1 = 0.25 m/s, yaw 1 = 1.0 rad/s (+ 왼쪽)
+  if (args->argc >= 1 && args->isStr(0, "cmd") == true)
+  {
+    if (args->argc == 3 && args->isStr(1, "timeout") == true)
+    {
+      int32_t ms = args->getData(2);
+
+      cmd_timeout_ms = ms < 0 ? 0 : (uint32_t)ms;
+    }
+    else if (args->argc == 3)
+    {
+      float v = args->getFloat(1);
+      float y = args->getFloat(2);
+
+      cmd_vel     = clampf(v, -1.0f, 1.0f);
+      cmd_yaw     = clampf(y, -1.0f, 1.0f);
+      cmd_last_ms = k_uptime_get();
+    }
+    printCmd();
+    ret = true;
+  }
+
   if (args->argc == 1 && args->isStr(0, "dry") == true)
   {
     cliPrintf(policyStart(MODE_DRY) ? "policy dry (motor off), phase%d\n" : "already running\n", model_sel);
@@ -752,7 +811,7 @@ void cliPolicy(cli_args_t *args)
   {
     uint32_t n     = log_cnt < POLICY_LOG_MAX ? log_cnt : POLICY_LOG_MAX;
     uint32_t first = log_cnt - n;
-    char     b[8][16];
+    char     b[10][16];
 
     cliPrintf("log %u (of %u), model phase%d, last stop %s\n", (unsigned)n, (unsigned)log_cnt, model_sel, stop_reason);
     {
@@ -761,12 +820,12 @@ void cliPolicy(cli_args_t *args)
       cliPrintf("offset %s deg, scale %d %%, vel %s\n", fmtF(b, sizeof(b), pitch_offset * RAD_TO_DEG, 1),
                 (int)(ctrl_to_duty_x10 / 10), vel_str[vel_mode]);
     }
-    cliPrintf("%8s %8s %8s %6s %6s %6s %6s %6s %6s\n", "ms", "pitch", "rate", "vel_l", "vel_r", "raw_l", "raw_r", "duty_l", "duty_r");
+    cliPrintf("%8s %8s %8s %6s %6s %6s %6s %6s %6s %6s %6s\n", "ms", "pitch", "rate", "vel_l", "vel_r", "raw_l", "raw_r", "duty_l", "duty_r", "cmd_v", "cmd_y");
     for (uint32_t i=first; i<log_cnt; i++)
     {
       policy_log_t *p = &log_buf[i % POLICY_LOG_MAX];
 
-      cliPrintf("%8u %8s %8s %6s %6s %6s %6s %6s %6s\n",
+      cliPrintf("%8u %8s %8s %6s %6s %6s %6s %6s %6s %6s %6s\n",
                 (unsigned)(i * POLICY_LOG_DIV * POLICY_PERIOD_MS),
                 fmtF(b[0], 16, p->pitch_mrad / 1000.0f, 3),
                 fmtF(b[1], 16, p->rate_mrad / 1000.0f, 3),
@@ -775,7 +834,9 @@ void cliPolicy(cli_args_t *args)
                 fmtF(b[4], 16, p->raw_x100[0] / 100.0f, 2),
                 fmtF(b[5], 16, p->raw_x100[1] / 100.0f, 2),
                 fmtF(b[6], 16, p->duty_x10[0] / 10.0f, 1),
-                fmtF(b[7], 16, p->duty_x10[1] / 10.0f, 1));
+                fmtF(b[7], 16, p->duty_x10[1] / 10.0f, 1),
+                fmtF(b[8], 16, p->cmd_x100[0] / 100.0f, 2),
+                fmtF(b[9], 16, p->cmd_x100[1] / 100.0f, 2));
     }
     cliPrintf("end\n");
     ret = true;
@@ -808,7 +869,8 @@ void cliPolicy(cli_args_t *args)
   {
     cliPrintf("policy info\n");
     cliPrintf("policy test [repeat]\n");
-    cliPrintf("policy sel 1|2|3|4 (3 = Part 4 DR phase 7, 4 = DR + position penalty)\n");
+    cliPrintf("policy sel 1|2|3|4|5 (3 = Part 4 DR phase 7, 4 = DR + position penalty, 5 = Part 5 cmd)\n");
+    cliPrintf("policy cmd [vel yaw] (-1~1, sel 5) | cmd timeout <ms> (0 = off)\n");
     cliPrintf("policy vel raw|avg [n]|zero\n");
     cliPrintf("policy offset [deg]\n");
     cliPrintf("policy scale [duty%%]\n");
