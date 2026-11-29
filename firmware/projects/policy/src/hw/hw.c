@@ -67,6 +67,7 @@ bool hwInit(void)
   motorInit();
   encInit();
   imuInit();
+  bleInit();
 
   return true;
 }

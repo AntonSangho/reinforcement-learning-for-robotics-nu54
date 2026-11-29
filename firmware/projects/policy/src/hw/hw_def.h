@@ -28,7 +28,8 @@
 #define _USE_HW_UART
 #define      HW_UART_CH_LOG         _DEF_UART1        // uart20 (VCOM1)
 #define      HW_UART_CH_CLI         HW_UART_CH_LOG
-#define      HW_UART_MAX_CH         1
+#define      HW_UART_CH_BLE         _DEF_UART2        // BLE NUS (가상 채널)
+#define      HW_UART_MAX_CH         2
 
 #define _USE_HW_LOG
 #define      HW_LOG_CH              HW_UART_CH_LOG
@@ -39,6 +40,18 @@
 
 #define _USE_HW_I2C
 #define      HW_I2C_MAX_CH          1                 // _DEF_I2C1 : i2c21 (Qwiic J5, PMIC)
+
+/* BLE (Part 6 원격 조종) : nu54v-dk ble_nus 와 같은 구조. Kconfig 는 firmware/conf/ble*.conf 를
+ * CMakeLists 의 EXTRA_CONF_FILE 로 붙인다 (짝이 안 맞으면 #error 로 잡힌다).
+ * 연결 + notify 가 켜지면 cli 가 BLE 로 넘어가고, VCOM1 에 입력이 오면 되돌아온다. */
+#define _USE_HW_BLE
+#define      HW_BLE_DEVICE_NAME     "NU54-BAL"
+#define      HW_BLE_BOARD_ID        0x01              // 광고 제조사 데이터의 보드 종류 (NU54-DK)
+#define      HW_BLE_FW_VER_MAJOR    1
+#define      HW_BLE_FW_VER_MINOR    0
+
+#define _USE_HW_BLE_PERIPHERAL
+#define _USE_HW_BLE_NUS
 
 #define _USE_HW_IMU                           // MPU-6050 (0x68), i2c 채널은 imu.c 에서 지정
 
@@ -64,6 +77,7 @@
 #define _USE_CLI_HW_LOG             1
 #define _USE_CLI_HW_BUTTON          1
 #define _USE_CLI_HW_I2C             1
+#define _USE_CLI_HW_BLE             1
 #define _USE_CLI_HW_MOTOR           1
 #define _USE_CLI_HW_ENC             1
 #define _USE_CLI_HW_IMU             1

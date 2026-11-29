@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.20.0)
 
+# BLE (Part 6 원격 조종) : 스택 + 역할 + 서비스별 Kconfig 조각 (hw_def.h 의 _USE_HW_BLE* 와 짝을 이룬다)
+# nu54v-dk projects/ble_nus 에서 가져왔다.
+list(APPEND EXTRA_CONF_FILE
+  ${CMAKE_CURRENT_LIST_DIR}/../../conf/ble.conf
+  ${CMAKE_CURRENT_LIST_DIR}/../../conf/ble_peripheral.conf
+  ${CMAKE_CURRENT_LIST_DIR}/../../conf/ble_nus.conf
+)
+
 # 보드 패키지(firmware/boards)는 fw 스크립트가 -DBOARD_ROOT 로 전달한다.
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 

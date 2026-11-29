@@ -16,6 +16,8 @@ extern "C" {
 #include "motor.h"
 #include "enc.h"
 #include "imu.h"
+#include "ble.h"
+#include "ble_nus.h"
 #include "nvs.h"
 
 

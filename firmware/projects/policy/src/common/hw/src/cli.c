@@ -18,6 +18,7 @@
 #define CLI_KEY_BACK              0x08
 #define CLI_KEY_DEL               0x7F
 #define CLI_KEY_ENTER             0x0D
+#define CLI_KEY_LF                0x0A
 #define CLI_KEY_ESC               0x1B
 #define CLI_KEY_LEFT              0x44
 #define CLI_KEY_RIGHT             0x43
@@ -258,6 +259,23 @@ bool cliUpdate(cli_t *p_cli, uint8_t rx_data)
 
   line = &p_cli->line;
 
+
+  // LF 도 엔터로 받는다. nRF Toolbox(UART) 같은 BLE 터미널은 줄끝을 LF 로 보낸다 (세션 21).
+  // CR+LF 로 오면 CR 에서 이미 실행했으므로 뒤의 LF 는 버린다.
+  {
+    static uint8_t prev_rx = 0;
+    bool after_cr = (prev_rx == CLI_KEY_ENTER);
+
+    prev_rx = rx_data;
+    if (rx_data == CLI_KEY_LF && p_cli->state == CLI_RX_IDLE)
+    {
+      if (after_cr == true)
+      {
+        return false;
+      }
+      rx_data = CLI_KEY_ENTER;
+    }
+  }
 
   if (p_cli->state == CLI_RX_IDLE)
   {
