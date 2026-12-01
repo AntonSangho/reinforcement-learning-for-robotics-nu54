@@ -60,9 +60,13 @@
 
 #define POLICY_LOG_DIV            10          // 10 step (50 ms) 마다 기록
 #define POLICY_LOG_MAX            1200        // 50 ms x 1200 = 60 s
+#define POLICY_FAST_MAX           400         // 고속 기록: 매 step(5 ms) x 400 = 마지막 2 s (`policy fdump`, 세션 28 진동 계측)
 
 #define POLICY_MOTOR_LEFT         0           // 모터 A
 #define POLICY_MOTOR_RIGHT        1           // 모터 B
+#define POLICY_WHEEL_R_M          0.0375f     // 바퀴 반지름 (실측 지름 75 mm)
+#define POLICY_VHOLD_PERIOD       4           // 바깥 속도 루프 주기 (step, 20 ms)
+#define POLICY_MTEST_N            750         // `policy mtest` 샘플 수 (2 ms x 750 = 1.5 s)
 #define POLICY_ENC_LEFT           0
 #define POLICY_ENC_RIGHT          1
 
@@ -128,6 +132,15 @@ static volatile float         cmd_yaw = 0.0f;
 static volatile uint32_t      cmd_timeout_ms = 0;       // 0 = 끔
 static volatile int64_t       cmd_last_ms = 0;          // 마지막 `policy cmd` 시각
 
+// 바깥 속도 PI 루프 (세션 28, `policy vhold`): cmd_vel(-1~1) 을 목표 속도(cmd x vmax m/s)로 보고,
+// 엔코더 속도와의 차이로 정책에 넣을 cmd 를 만든다. 시뮬레이션(eval_cmd_pi.py): Kp 1.5, Ki 3 이 명령 0 흐름을 0 으로 지우고 기울기에 비례
+static volatile bool          vhold_on   = false;
+static volatile float         vhold_kp   = 1.5f;
+static volatile float         vhold_ki   = 3.0f;
+static volatile float         vhold_vmax = 0.06f;       // m/s, cmd 1 일 때 목표 (실물 영향력 약 0.07)
+static volatile float         vhold_out  = 0.0f;        // 정책에 넣은 cmd (info 용)
+static volatile float         vhold_v    = 0.0f;        // 필터한 속도 m/s (info 용)
+
 static policy_snap_t   snap;
 static policy_stat_t   stat;
 static struct k_spinlock snap_lock;
@@ -142,6 +155,18 @@ typedef struct
   int16_t duty_x10[2];
   int16_t cmd_x100[2];        // 정책에 넣은 cmd_vel, cmd_yaw (sel 5)
 } policy_log_t;
+
+typedef struct
+{
+  int16_t pitch_mrad;
+  int16_t rate_mrad;
+  int16_t act_x1000[2];       // 자르기 전 actor 출력
+  int16_t vel_x100[2];        // 정책에 넣은 바퀴 속도
+  int16_t dtick[2];           // 이번 step 엔코더 틱 증가
+} policy_fast_t;
+
+static policy_fast_t fast_buf[POLICY_FAST_MAX];
+static uint32_t      fast_cnt = 0;
 
 static policy_log_t log_buf[POLICY_LOG_MAX];
 static uint32_t     log_cnt   = 0;              // 지금까지 쓴 개수 (POLICY_LOG_MAX 를 넘으면 앞을 덮음)
@@ -260,6 +285,12 @@ void policyThread(void *arg1, void *arg2, void *arg3)
     hist_cnt = 1;
     pitch    = pitch_offset;    // 관측 (pitch - offset) 이 0 에서 시작
 
+    fast_cnt = 0;
+    float vh_integ = 0.0f;      // 바깥 속도 루프 상태 (RUN 마다 0 에서 시작)
+    float vh_vf    = 0.0f;
+    vhold_out = 0.0f;
+    vhold_v   = 0.0f;
+
     while (mode != MODE_OFF)
     {
       uint32_t   t0 = k_cycle_get_32();
@@ -347,7 +378,36 @@ void policyThread(void *arg1, void *arg2, void *arg3)
         cmd_vel = 0.0f;
         cmd_yaw = 0.0f;
       }
-      obs[4] = cmd_vel;
+      {
+        float pcmd = cmd_vel;
+
+        if (vhold_on && model_sel == 5)
+        {
+          if (mode == MODE_RUN)
+          {
+            if ((stat.step % POLICY_VHOLD_PERIOD) == 0)
+            {
+              float vm  = POLICY_WHEEL_R_M * 0.5f * (obs[2] + obs[3]);
+              float err;
+
+              vh_vf    += 0.3f * (vm - vh_vf);
+              err       = cmd_vel * vhold_vmax - vh_vf;
+              vh_integ  = clampf(vh_integ + vhold_ki * err * (POLICY_DT * POLICY_VHOLD_PERIOD), -1.0f, 1.0f);
+              vhold_out = clampf(vhold_kp * err + vh_integ, -1.0f, 1.0f);
+              vhold_v   = vh_vf;
+            }
+          }
+          else
+          {
+            vh_integ = 0.0f;
+            vh_vf    = 0.0f;
+            vhold_out = 0.0f;
+            vhold_v   = 0.0f;
+          }
+          pcmd = vhold_out;
+        }
+        obs[4] = pcmd;
+      }
       obs[5] = cmd_yaw;
 
       // 추론
@@ -392,6 +452,21 @@ void policyThread(void *arg1, void *arg2, void *arg3)
         snap.accel_pitch = accel_pitch;
         snap.step        = stat.step;
         k_spin_unlock(&snap_lock, key);
+      }
+
+      if (mode == MODE_RUN)
+      {
+        policy_fast_t *f = &fast_buf[fast_cnt % POLICY_FAST_MAX];
+
+        f->pitch_mrad    = (int16_t)lroundf(obs[0] * 1000.0f);
+        f->rate_mrad     = (int16_t)clampf(obs[1] * 1000.0f, -32000.0f, 32000.0f);
+        f->act_x1000[0]  = (int16_t)lroundf(clampf(action[0], -3.0f, 3.0f) * 1000.0f);
+        f->act_x1000[1]  = (int16_t)lroundf(clampf(action[1], -3.0f, 3.0f) * 1000.0f);
+        f->vel_x100[0]   = (int16_t)lroundf(obs[2] * 100.0f);
+        f->vel_x100[1]   = (int16_t)lroundf(obs[3] * 100.0f);
+        f->dtick[0]      = (int16_t)(hist_l[0] - hist_l[1]);
+        f->dtick[1]      = (int16_t)(hist_r[0] - hist_r[1]);
+        fast_cnt++;
       }
 
       if (mode == MODE_RUN && (stat.step % POLICY_LOG_DIV) == 0)
@@ -557,6 +632,7 @@ static void printCmd(void)
   cliPrintf("cmd vel %s yaw %s (%s), timeout %u ms\n",
             fmtF(b[0], 16, cmd_vel, 2), fmtF(b[1], 16, cmd_yaw, 2),
             model_sel == POLICY_MODEL_CMD ? "used" : "ignored by this model", (unsigned)cmd_timeout_ms);
+  if (vhold_on) cliPrintf("vhold on (cmd = target speed, vmax %d mm/s)\n", (int)lroundf(vhold_vmax * 1000.0f));
 }
 
 static void printInfo(void)
@@ -734,6 +810,119 @@ void cliPolicy(cli_args_t *args)
     ret = true;
   }
 
+  // policy vhold [on|off | gain <kp> <ki> | vmax <m/s>] : 바깥 속도 PI 루프 (sel 5). cmd 가 목표 속도가 된다
+  if (args->argc >= 1 && args->argc <= 4 && args->isStr(0, "vhold") == true)
+  {
+    bool  bad = false;
+    char  b1[16], b2[16], b3[16], b4[16], b5[16];
+
+    if (args->argc == 2 && args->isStr(1, "on") == true)
+    {
+      if (mode != MODE_OFF) bad = true; else vhold_on = true;
+    }
+    else if (args->argc == 2 && args->isStr(1, "off") == true)
+    {
+      if (mode != MODE_OFF) bad = true; else vhold_on = false;
+    }
+    else if (args->argc == 4 && args->isStr(1, "gain") == true)
+    {
+      float kp = args->getFloat(2);
+      float ki = args->getFloat(3);
+
+      if (mode != MODE_OFF || kp < 0.0f || kp > 5.0f || ki < 0.0f || ki > 6.0f) bad = true;
+      else { vhold_kp = kp; vhold_ki = ki; }
+    }
+    else if (args->argc == 3 && args->isStr(1, "vmax") == true)
+    {
+      float vm = args->getFloat(2);
+
+      if (mode != MODE_OFF || vm < 0.01f || vm > 0.15f) bad = true;
+      else vhold_vmax = vm;
+    }
+    else if (args->argc != 1)
+    {
+      bad = true;
+    }
+    if (bad) cliPrintf("stop first / kp 0~5, ki 0~6, vmax 0.01~0.15 m/s\n");
+    cliPrintf("vhold %s, kp %s ki %s, vmax %s m/s (cmd 1), out %s, v %s m/s\n", vhold_on ? "on" : "off",
+              fmtF(b1, sizeof(b1), vhold_kp, 2), fmtF(b2, sizeof(b2), vhold_ki, 2), fmtF(b3, sizeof(b3), vhold_vmax, 3),
+              fmtF(b4, sizeof(b4), vhold_out, 2), fmtF(b5, sizeof(b5), vhold_v, 3));
+    ret = true;
+  }
+
+  // policy fdump : 마지막 RUN 의 마지막 2 s 를 매 step(5 ms) 로 (진동 계측)
+  if (args->argc == 1 && args->isStr(0, "fdump") == true)
+  {
+    uint32_t n     = fast_cnt < POLICY_FAST_MAX ? fast_cnt : POLICY_FAST_MAX;
+    uint32_t first = fast_cnt - n;
+
+    cliPrintf("fast %u steps (5 ms), mode %s\n", (unsigned)n, mode_str[mode]);
+    cliPrintf("%s %s %s %s %s %s %s %s\n", "i", "pitch_mrad", "rate_mrad", "act_l", "act_r", "vel_l", "vel_r", "dt_l dt_r");
+    for (uint32_t i=first; i<fast_cnt; i++)
+    {
+      policy_fast_t *f = &fast_buf[i % POLICY_FAST_MAX];
+
+      cliPrintf("%u %d %d %d %d %d %d %d %d\n", (unsigned)(i - first), f->pitch_mrad, f->rate_mrad, f->act_x1000[0], f->act_x1000[1],
+                f->vel_x100[0], f->vel_x100[1], f->dtick[0], f->dtick[1]);
+      if ((i % 20) == 19) k_msleep(1);
+    }
+    cliPrintf("end\n");
+    ret = true;
+  }
+
+  // policy mtest step|ramp <duty%> : 모터 응답 측정 (바퀴를 든 채). 두 모터에 계단 또는 1.4 s 선형 증가 duty 를 주고
+  // 2 ms 마다 엔코더 틱을 기록해 출력. 0.1 s 쉰 뒤 시작 (세션 28 시스템 식별)
+  if (args->argc == 3 && args->isStr(0, "mtest") == true)
+  {
+    bool     ramp = args->isStr(1, "ramp");
+    int32_t  pct  = args->getData(2);
+
+    if (mode != MODE_OFF || (!ramp && !args->isStr(1, "step")))
+    {
+      cliPrintf("stop first / mtest step|ramp <duty%%>\n");
+    }
+    else if (pct < -60 || pct > 60)
+    {
+      cliPrintf("duty -60 ~ 60 %%\n");
+    }
+    else
+    {
+      static struct { uint32_t t_us; int32_t ca; int32_t cb; int16_t d_x10; } mt[POLICY_MTEST_N];
+      uint32_t t0 = k_cycle_get_32();
+      uint32_t tact = 0;
+      bool     on   = false;
+
+      for (int i=0; i<POLICY_MTEST_N; i++)
+      {
+        uint32_t t = cycToUs(k_cycle_get_32() - t0);
+        int32_t  d = 0;
+
+        if (i >= 50)
+        {
+          if (!on) { on = true; tact = t; }
+          d = ramp ? (int32_t)((int64_t)pct * 10 * (t - tact) / 1400000) : pct * 10;
+          if (ramp && d * (pct < 0 ? -1 : 1) > pct * 10 * (pct < 0 ? -1 : 1)) d = pct * 10;
+          motorSetX10(POLICY_MOTOR_LEFT,  d);
+          motorSetX10(POLICY_MOTOR_RIGHT, d);
+        }
+        mt[i].t_us  = t;
+        mt[i].ca    = encGetCount(POLICY_ENC_LEFT);
+        mt[i].cb    = encGetCount(POLICY_ENC_RIGHT);
+        mt[i].d_x10 = (int16_t)d;
+        k_msleep(2);
+      }
+      motorStop();
+      cliPrintf("mtest %s %d %% (start index 50)\n", ramp ? "ramp" : "step", (int)pct);
+      for (int i=0; i<POLICY_MTEST_N; i++)
+      {
+        cliPrintf("%d %u %d %d %d\n", i, (unsigned)mt[i].t_us, (int)mt[i].ca, (int)mt[i].cb, (int)mt[i].d_x10);
+        if ((i % 20) == 19) k_msleep(1);
+      }
+      cliPrintf("end\n");
+    }
+    ret = true;
+  }
+
   // policy scale [duty%] : ctrl 1 일 때의 duty (실물 모터를 시뮬레이션 모터 세기에 맞춤)
   if (args->argc >= 1 && args->argc <= 2 && args->isStr(0, "scale") == true)
   {
@@ -873,10 +1062,12 @@ void cliPolicy(cli_args_t *args)
     cliPrintf("policy cmd [vel yaw] (-1~1, sel 5) | cmd timeout <ms> (0 = off)\n");
     cliPrintf("policy vel raw|avg [n]|zero\n");
     cliPrintf("policy offset [deg]\n");
+    cliPrintf("policy vhold [on|off | gain <kp> <ki> | vmax <m/s>] (sel 5, cmd = target speed)\n");
     cliPrintf("policy scale [duty%%]\n");
     cliPrintf("policy dry|start|stop\n");
     cliPrintf("policy watch time_ms [interval_ms]\n");
-    cliPrintf("policy dump\n");
+    cliPrintf("policy mtest step|ramp <duty%%> (motor response, wheels lifted)\n");
+    cliPrintf("policy dump | fdump (last 2 s, every 5 ms step)\n");
     cliPrintf("SW1 / ext button (P1.09) : start (after 2 s) / stop, LED (P2.09) on = run\n");
   }
 }

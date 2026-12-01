@@ -50,6 +50,7 @@
 
 <div class="row">vel 최대 <input id="velMax" type="range" min="0" max="1" step="0.05" value="0"><span id="velMaxV">0.00</span></div>
 <div class="row">yaw 최대 <input id="yawMax" type="range" min="0" max="1" step="0.05" value="0.5"><span id="yawMaxV">0.50</span></div>
+<div class="row">offset(도) <input id="offsetDeg" type="number" min="-20" max="20" step="0.5" value="-12.5" style="width:5em"> <button id="btnOffset">보내기</button> <span id="offsetV"></span></div>
 <div id="cmd">vel 0.00  yaw 0.00</div>
 <div id="pad"><div id="knob"></div></div>
 <div id="stats"></div>
@@ -246,6 +247,7 @@ async function connect() {
     // flushes the BLE RX queue (bleNusDrvOpen) -> anything written before that is lost.
     await new Promise(r => setTimeout(r, 500));
     await sendNow(`policy cmd timeout ${TIMEOUT_MS}\n`);
+    await sendOffset();                     // session 28: real balance point is about -12.6 deg (RAM only, reset -> 0)
     streaming = true;                       // session 26: start the 20 Hz stream right away
     st = { sent: 0, skipped: 0, err: 0, latSum: 0, latMax: 0, latN: 0, rxBytes: st.rxBytes, t0: performance.now(), lastErr: '' };
     sendTimes = [];
@@ -253,6 +255,13 @@ async function connect() {
     setStatus('연결 실패: ' + e.message);
   }
   updateButtons();
+}
+
+async function sendOffset() {
+  const d = parseFloat($('offsetDeg').value);
+  if (!(d >= -20 && d <= 20)) { $('offsetV').textContent = '범위 -20~20'; return; }
+  const ok = await sendNow(`policy offset ${d.toFixed(1)}\n`);
+  $('offsetV').textContent = ok ? `보냄 ${d.toFixed(1)}` : '보내기 실패';
 }
 
 function updateButtons() {
@@ -270,6 +279,7 @@ $('btnStream').onclick = () => {
   if (streaming) { st = { sent: 0, skipped: 0, err: 0, latSum: 0, latMax: 0, latN: 0, rxBytes: st.rxBytes, t0: performance.now(), lastErr: '' }; sendTimes = []; }
   updateButtons();
 };
+$('btnOffset').onclick = sendOffset;
 $('btnInfo').onclick = () => sendNow('policy info\n');
 $('btnReset').onclick = () => sendNow('safety reset\n');
 // No dump button: "policy dump" over BLE hung the board in session 26 (ble_nus.c holds tx_mutex
