@@ -12,6 +12,14 @@
   on the phone through `adb reverse tcp:<port> tcp:<port>`.
   Writes are split into 20-byte chunks (Chrome on Android may not raise the ATT MTU);
   the firmware CLI joins them until the newline.
+  Session 26: run without the laptop USB cable.
+    reset = "safety reset" (needed after a fall before the button works again)
+    dump()  = pause the stream, "policy stop", then "policy dump" captured until "end"
+            -> downloaded as YYYY-MM-DD_HHMMSS_dump.txt (phone Download folder)
+               and kept in localStorage (last 20) in case the download is missed.
+            NOT wired to a button: a 30 KB dump over BLE hung the board (note by the button handlers).
+    The 20 Hz stream turns on by itself after connecting, and off when the tab is hidden
+    (an old tab still streaming in the background broke the dump writes in session 26).
 -->
 <style>
   * { box-sizing: border-box; }
@@ -35,6 +43,7 @@
   <button id="btnConn">연결</button>
   <button id="btnStream">전송 꺼짐</button>
   <button id="btnInfo">info</button>
+  <button id="btnReset">reset</button>
   <button id="btnStop" class="stop">STOP</button>
   <div id="status">연결 안 됨</div>
 </header>
@@ -88,9 +97,14 @@ async function sendNow(line) {
   if (!rx) return;
   for (let i = 0; i < 20 && busy; i++) await new Promise(r => setTimeout(r, 5));
   busy = true;
-  try { await writeLine(line); log('> ' + line.trim()); }
-  catch (e) { st.err++; st.lastErr = e.message; log('! ' + e.message); }
+  let ok = false;
+  for (let k = 0; k < 4 && !ok; k++) {        // "GATT operation already in progress" -> retry
+    try { await writeLine(line); ok = true; log('> ' + line.trim()); }
+    catch (e) { st.err++; st.lastErr = e.message; await new Promise(r => setTimeout(r, 60)); }
+  }
+  if (!ok) log('! failed: ' + line.trim() + ' (' + st.lastErr + ')');
   busy = false;
+  return ok;
 }
 
 function cmdValues() {
@@ -128,9 +142,76 @@ function showStats() {
     (st.lastErr ? `\nlast err: ${st.lastErr}` : '');
 }
 
+// ---- dump capture ----
+let cap = null;              // { buf, last, wasStreaming }
+const CAP_SILENCE_MS = 3000; // give up waiting for "end" after this much silence
+
+function stamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+function saveDump(text, complete) {
+  const name = `${stamp()}_dump${complete ? '' : '_partial'}.txt`;
+  try {
+    const all = JSON.parse(localStorage.getItem('dumps') || '[]');
+    all.push({ name, text });
+    while (all.length > 20) all.shift();
+    localStorage.setItem('dumps', JSON.stringify(all));
+  } catch (e) { log('! localStorage: ' + e.message); }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  const rows = text.split('\n').filter(l => /^\s*\d+\s+-?\d/.test(l));
+  const lastMs = rows.length ? parseInt(rows[rows.length - 1]) : 0;
+  log(`saved ${name}: ${rows.length} rows, ${(lastMs / 1000).toFixed(2)} s${complete ? '' : ' (no "end")'}`);
+  setStatus('dump 저장: ' + name);
+}
+
+function endCapture(complete) {
+  if (!cap) return;
+  const c = cap; cap = null;
+  // keep from the dump header on, drop late replies to "policy cmd" that arrive in between
+  let t = c.buf.replace(/\r/g, '');
+  const i = t.indexOf('policy dump\n');
+  if (i >= 0) t = t.slice(i);
+  t = t.split('\n').filter(l => !/policy cmd -?\d/.test(l) && !l.startsWith('cmd vel')).join('\n');
+  saveDump(t, complete);
+  if (c.wasStreaming) { streaming = true; updateButtons(); }
+}
+
+async function dump() {
+  if (!rx || cap) return;
+  const wasStreaming = streaming;
+  streaming = false; updateButtons();          // per-tick replies would mix into the dump
+  stickX = stickY = 0; release();
+  await sendNow('policy stop\n');              // dump only after mode off (RUN mixes the ring buffer)
+  await new Promise(r => setTimeout(r, 400));
+  cap = { buf: '', last: performance.now(), wasStreaming };
+  setStatus('dump 받는 중...');
+  if (!(await sendNow('policy dump\n'))) { cap = null; setStatus('dump 보내기 실패 - 다시 누르기'); }
+}
+
+// A hidden tab (screen off, another tab, an old copy of this page) must not keep sending:
+// two pages on one GATT connection make writes fail with "already in progress".
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && streaming) { streaming = false; stickX = stickY = 0; updateButtons(); log('hidden -> stream off'); }
+});
+
+setInterval(() => {
+  if (cap && performance.now() - cap.last > CAP_SILENCE_MS) endCapture(false);
+}, 250);
+
 function onNotify(ev) {
   const s = dec.decode(ev.target.value);
   st.rxBytes += ev.target.value.byteLength;
+  if (cap) {
+    cap.buf += s; cap.last = performance.now();
+    setStatus(`dump 받는 중... ${cap.buf.length} B`);
+    if (/\nend\r?\n/.test(cap.buf)) endCapture(true);
+    return;
+  }
   rxLine += s;
   const parts = rxLine.split('\n');
   rxLine = parts.pop();
@@ -165,6 +246,9 @@ async function connect() {
     // flushes the BLE RX queue (bleNusDrvOpen) -> anything written before that is lost.
     await new Promise(r => setTimeout(r, 500));
     await sendNow(`policy cmd timeout ${TIMEOUT_MS}\n`);
+    streaming = true;                       // session 26: start the 20 Hz stream right away
+    st = { sent: 0, skipped: 0, err: 0, latSum: 0, latMax: 0, latN: 0, rxBytes: st.rxBytes, t0: performance.now(), lastErr: '' };
+    sendTimes = [];
   } catch (e) {
     setStatus('연결 실패: ' + e.message);
   }
@@ -187,6 +271,9 @@ $('btnStream').onclick = () => {
   updateButtons();
 };
 $('btnInfo').onclick = () => sendNow('policy info\n');
+$('btnReset').onclick = () => sendNow('safety reset\n');
+// No dump button: "policy dump" over BLE hung the board in session 26 (ble_nus.c holds tx_mutex
+// while waiting for TX buffers). Read the dump over USB after the RUN until the firmware is fixed.
 $('btnStop').onclick = async () => { stickX = stickY = 0; await sendNow('policy stop\n'); };
 for (const id of ['velMax', 'yawMax']) {
   $(id).oninput = () => { $(id + 'V').textContent = parseFloat($(id).value).toFixed(2); };

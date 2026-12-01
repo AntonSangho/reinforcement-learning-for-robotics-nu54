@@ -8,7 +8,9 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - 현재 Part: **5 (명령 조건, #7)·6 (휴대폰 조종, #8)과 시연 준비(#12)**. 실물 펌웨어 `firmware/projects/policy`에 정책 5개 (`policy sel 1~5`). **sel 4**(Part 4 DR 9b2)는 보정 없이 6/6 자립, **sel 5**(Part 5 명령 조건)는 실물 6/6 넘어지지 않고 회전 명령은 목표 가까이, 앞뒤 속도 명령은 약 30 %, 명령 0에서 5~7 cm/s 앞으로 흐름 (세션 23)
 - **세션 24 시뮬레이션 PD vs RL**: Bala2 PD 게인(7/0.5)은 nu54에서 1.4초에 넘어짐. KP 50~70으로 맞춘 PD는 2 N 밀기도 버티지만 IMU 오프셋 ±0.02 rad(1.1°)부터 넘어짐. RL sel 3~5는 오프셋 ±0.1에서 모두 버팀. 시연 영상 `workspace/nu54/05-command-conditioning/results/video/pd_vs_rl_all.mp4`
 - **세션 25 휴대폰 조종**: 휴대폰 Chrome 썸스틱 페이지(`workspace/nu54/06-rc/phone_stick/`, Web Bluetooth)로 20 Hz 명령 중 RUN → overrun 0, 회전은 CLI 때와 같음 (±0.5 → ±0.57~0.58 rad/s). 시리얼 CLI가 BLE와 섞이던 문제를 `cli_mgr.c`에서 고침
-- 다음 할 일: #12 시연 리허설(휴대폰으로 서기 + 회전), #7 속도 추종 재학습(값 하나만 바꾸기), #8 QR 내용·Flutter 앱(팀). 모터 A가 B보다 약 8 % 약함 → 바퀴·기어 마찰 점검. 사용자 몫: `experiments.md` Part 3~6 해석 칸, `rl-notes.md` 답
+- **세션 27 시연 리허설**: 로봇 USB·휴대폰 케이블 없이 휴대폰만으로 RUN (끝나고 USB로 dump). sel 5가 18~53 s 넘어지지 않고, 앞으로 흐름(약 11 cm/s) + 180° 회전을 반복해 **출발점 3 cm 안으로 돌아옴**. 후진은 sel 5로 안 됨. BLE로 `policy dump`를 받으면 보드가 멈춤 (`ble_nus.c`, 미수정)
+- **세션 26 명령 0 흐름 재학습** (#7): sel 5에서 이어 학습으로 `sigma_vel`·위치 벌점(최대 100배)·명령 교체 확률(명령 평균 25 s까지)을 하나씩 바꿨지만 시뮬레이션 오프셋 −0.1 rad 흐름은 모두 +4~5 cm/s 그대로 (대조군 +4.5~5.4). 실물에 넣을 정책 없음
+- 다음 할 일: #12 톡 시험·시연 멘트, #8 BLE 송신 멈춤 수정·QR·Flutter 앱(팀), #7 흐름 원인 해석(사용자) 뒤 관측·펌웨어 중 무엇을 바꿀지 설계. 모터 A가 B보다 약 4.7 % 약함 (세션 25 8 %). 사용자 몫: `experiments.md` Part 3~6 해석 칸, `rl-notes.md` 답
 - 남은 정리: Part 3(#5) 재현성 해석·영상·§4 체크, Part 2.5(#4) 해석, Part 1(#2) `rl-notes.md` 답, HW #9 (LED 저항, 배선도)
 - 팀 일정: 10/14 오프라인 모임 · 11/25 최종 발표 (지남)
 
@@ -45,6 +47,8 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 | 2026-11-29 | CLI는 CR과 **LF 둘 다 Enter**로 받음 (CR+LF는 한 번) | nRF Toolbox 등 BLE 터미널은 LF를 보냄 (세션 22) |
 | 2026-12-01 | 휴대폰 조종 시험은 **Chrome Web Bluetooth 썸스틱 페이지**로 (Flutter 앱 전 시제품) | 원문 Part 6과 같은 브라우저 썸스틱 방식, 앱 없이 20 Hz 명령을 만들 수 있음. nRF Toolbox는 손으로 눌러야 함 (세션 25, 사용자 결정) |
 | 2026-12-01 | CLI는 로컬 UART 입력 뒤 **1초 동안 UART에 머묾**, 채널을 바꿀 때 줄 버퍼를 비우고 BLE의 묵은 입력은 버림 | 휴대폰 20 Hz 중 시리얼 `policy stop`이 5번 모두 묻힘 (한 글자씩 처리 + 줄 버퍼 공유). 고친 뒤 모두 첫 시도에 실행 (세션 25, 사용자 결정) |
+| 2026-12-01 | 시연 RUN은 **케이블 없이 휴대폰만으로**, 기록은 RUN 뒤 로봇 USB를 꽂아 시리얼 `policy dump` (BLE dump는 쓰지 않음) | 케이블을 끌고는 시연이 어렵고, BLE dump는 보드를 멈추게 함. USB를 꽂아도 리셋되지 않아 RAM 기록이 남음 (세션 27, 사용자 결정) |
+| 2026-12-01 | 시연에서 후진 대신 **흐름 + 180° 회전으로 돌아오기** | sel 5는 속도 명령을 약 27 %만 따라 vel −0.2에도 앞으로 감. 회전 귀환은 출발점 3 cm 안으로 돌아옴 (세션 27) |
 
 ## 기록
 
@@ -384,3 +388,34 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - **벤치 B1** (들고): 스틱 좌우에 바퀴 차 +3.5 / −4.2 rad/s, 사용자 "좌우 바퀴 속도 달라짐". **P1** (명령 0): 25.4 s 넘어지지 않음, 6.9 cm/s 앞으로, 공간 부족으로 버튼 (예측 "세션 23과 같음" 맞음). **P2** (스틱 회전): **+0.5 → +0.58, −0.5 → −0.57 rad/s** (예측 "더 느리거나 끊김"과 다름), 15.5 s 뒤 뒤로 기울고 18.4 s 버튼 정지(원인 미확인). 세 RUN 모두 overrun 0, `imu fail` 0, 작업 최대 2.3\~3.0 ms
 - 기록 `workspace/nu54/06-rc/results/real/2026-12-01_*`, `experiments.md` Part 6 (해석 칸은 사용자), Issue #8 체크리스트·코멘트
 - 회고: [retros/2026-12-01_session25_part6-phone-20hz.md](retros/2026-12-01_session25_part6-phone-20hz.md)
+
+### 2026-12-01 — 명령 0 흐름 줄이기 재학습: 값 3개 (Issue #7, 세션 26)
+
+- 질문 (사용자): "앞으로 계속 가는 것은 언제 해결하나" → #7 속도 추종 재학습을 이 세션에서 진행
+- 시뮬레이션 기준: sel 5(10단계)는 오프셋 −0.1 rad·명령 0에 +5.7 cm/s, +0.1에 −4.2 cm/s → 실물 없이 `eval_cmd_tracking.py`로 비교
+- `train_phase11_cmd_nu54.py` (새 파일): 10단계 best에서 이어서 200만 step, 10단계 설정 그대로에 환경변수 `NU54_SIGMA_VEL`·`NU54_POS_PENALTY`·`NU54_CMD_RESAMPLE` 중 하나만 바꿈. 노트북 컨테이너에서 3~4개 동시 약 9분 (데스크톱 ssh 연결 안 됨)
+- **sigma_vel** 0.025 → 0.01 / 0.005 / 0.0025 (+ 대조군 0.025): 흐름 +4.0~5.4 cm/s (예측 "절반쯤" 다름), 넘어짐 2~5개 (예측 "줄어든다" 다름)
+- **위치 벌점** 0.05 → 0.2 / 1.0 / 5.0: 흐름 +4.1~5.5 (예측 "거의 0" 다름), vel +1.0 0.07~0.09 m/s (예측 "좋아진다" 다름)
+- **명령 교체 확률** 0.005 → 0.001 / 0.0005 / 0.0002 (명령 평균 1 → 5 / 10 / 25 s): 흐름 +3.9~4.5 (예측 "거의 0" 다름), vel +1.0이 목표 가까이 가지만 1초 안에 넘어짐, 넘어짐 8~9개
+- 코드 확인: 보상 pitch 벌점·넘어짐 판정은 오프셋이 더해진 관측 `obs[0]`, 정책 입력은 지금 관측 6개뿐
+- 결정 (사용자): 펌웨어 offset 보정이나 관측 바꾸기 대신 여기서 멈추고 해석 먼저
+- 기록 `workspace/nu54/05-command-conditioning/results/phase11_{s,p,r}*/`·`eval_phase11_*.txt`, `experiments.md` Part 5 11단계 (해석 칸 6개는 사용자), Issue #7 체크리스트·코멘트
+- 회고: [retros/2026-12-01_session26_part5-drift-retrain.md](retros/2026-12-01_session26_part5-drift-retrain.md)
+
+### 2026-12-01 — 첫 시연 리허설: 케이블 없이 휴대폰으로 RUN (Issue #12, #8, 세션 27)
+
+- 같은 날 다른 세션이 "세션 26"으로 #7 속도 추종 재학습(11단계)을 진행 → 이 세션은 27로 기록
+- **모터 점검**: `motor a/b 30` 2초 두 번, A 2583·2611 / B 2716·2733틱 → A가 약 4.7 % 약함 (세션 25 8 %). 손으로 돌려 본 결과는 못 받음
+- **D1** (USB + `policy_run_watch_phone.sh` 20초): 2.4 s에 safety trip (`tip, pitch 57 deg`). 정책 pitch는 −0.04 rad, duty가 50 ms마다 뒤집힘. safety는 가속도만 써서 충격으로도 trip 가능 → 원인 미확인
+- 사용자: 케이블을 끌고 하는 시연은 어려움 → 휴대폰으로 dump를 받을 수 있나?
+- **썸스틱 페이지 변경** (`workspace/nu54/06-rc/phone_stick/index.html`): `reset` 버튼, 연결하면 20 Hz 자동 전송, 탭이 가려지면 전송 끔, 한 번 쓰는 명령 재시도. BLE dump 버튼(`dump()`: 전송 멈춤 → stop → dump를 `end`까지 받아 다운로드 + localStorage)
+- **BLE dump 시험 1**: "받는 중"에서 끝나지 않음. 휴대폰 Chrome 원격 디버깅(`adb forward tcp:9222 localabstract:chrome_devtools_remote` + CDP `Runtime.evaluate`)으로 보니 **처음 연 탭이 뒤에서 같은 연결로 20 Hz 전송 중** → 새 탭의 `policy dump` 쓰기가 `GATT operation already in progress`로 실패, 들어온 것은 옛 탭의 cmd 응답. 옛 탭 닫음
+- **BLE dump 시험 2**: 730 B(7줄)에서 멈춘 뒤 보드 CLI(시리얼 포함)·BLE 광고 모두 멈춤, 휴대폰 연결을 끊어도 그대로 → J2로 다시 켬. 가설: `ble_nus.c`가 송신 버퍼를 기다리며 `tx_mutex`를 쥐고, flush 작업(system workqueue)·연결 콜백이 같은 mutex를 기다리는 교착. 미수정, Issue #8에 할 일 추가
+- 결정 (사용자): RUN은 케이블 없이, dump는 RUN 뒤 USB로. 페이지에서 dump 버튼 뺌
+- **D2**: 재부팅 직후 `sel 2`인 채로 RUN → 바로 앞으로 넘어짐 (5.95 s, 0.46 m)
+- **D3** (케이블 없음, sel 5): 18.4 s, 명령 0에 약 11 cm/s 앞으로, 중간에 들어서 옮김. yaw −0.40 → −0.45 rad/s
+- **D4** (vel 최대 0.3, 톡): 52.8 s 넘어지지 않음. vel −0.2에도 앞으로 (sel 5는 속도 명령을 약 27 %만 따름). 톡은 시각을 구분 못 함
+- **D5** (흐름 + 왼쪽 6초 회전 반복): 42.8 s, 엔코더 경로 끝이 **출발점에서 3 cm** (예측 "출발점 근처"), 가장 먼 곳 1.2 m. 그림 `..._runD5_uturn_path.png`, 스크립트 `workspace/nu54/06-rc/plot_odom_path.py`
+- 숫자 관계 (해석은 사용자): 정책 pitch −0.16 rad 근처면 앞으로 약 3 rad/s, 0 근처면 1.1~1.5 rad/s
+- 기록 `workspace/nu54/06-rc/results/real/2026-12-01_runD1~D5_*`, `experiments.md` Part 6 "시연 리허설" (해석 칸 2개는 사용자), Issue #12·#8 체크리스트·코멘트
+- 회고: [retros/2026-12-01_session27_demo-rehearsal.md](retros/2026-12-01_session27_demo-rehearsal.md)
