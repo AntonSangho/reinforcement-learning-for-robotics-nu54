@@ -5,12 +5,11 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 
 ## 지금 상태
 
-- 현재 Part: **3 (Sim → Real)**, Issue #5. 세션 15에 USB를 꽂은 채 손 떼고 10\~20초 섬. **세션 16에 외부 버튼(P1.09)·상태 LED(P2.09)로 USB 없이 시작**, 재부팅(J2 스위치 선)과 모터 A 엔코더 오배선을 고침. USB 없이 손을 완전히 떼면 서지 못함 (D1-4는 약 3초 뒤 뒤로 가속하다 넘어짐, D1-6 사용자 확인). **세션 17: 균형점 IMU pitch ≈ +9.5°, `policy offset` 시험(O1\~O3)** · **세션 18: `policy scale 50` + offset −6으로 USB 없이 손 떼고 115초 자립** (같은 조건 S1은 3초) · **세션 20: 재현성 5회 중 3회 60초 이상**(실패 1회는 앞으로 돌진), I2C 0.5초 멈춤을 펌웨어에서 고침 · Part 2.5(#4)는 해석만 남음 · Part 1(#2)은 `rl-notes.md` 답만 남음 · HW 브링업 #9는 안전 펌웨어, 보드 전원 VEXT, 치수까지 완료, **2026-11-25 빵판 제거 재배선**
-- **내 모델 PPO 학습 완료** (세션 14): 1·2단계 모두 50초 버팀, `actor.onnx`는 `workspace/nu54/02-balance-bot-with-ppo/results/phase2/`. 해석(`experiments.md` Part 2.5)과 `rl-notes` 답은 남음
-- **Part 4(#6) 진행 중** (세션 21): DR 정책(은닉 32)을 **펌웨어 보정 없이**(offset 0, scale 60) 실물에서 시험. `policy sel 4`(9b2: pitch 오프셋 ±0.15 rad + 위치 벌점 0.05)가 **6번 모두 넘어지지 않음** (60 s 1회 + 40초 기준 5/5), 약 2 cm/s로 앞으로 흐름. 결과 `workspace/nu54/04-domain-randomization/results/`
-- 다음 할 일: Part 4 — `experiments.md` 해석 칸과 `rl-notes.md` Part 4 질문(왜 앞으로 흐르나), 넓은 곳에서 sel 4 60초 반복, 밀기 회복 재학습(지금은 0.1 s 2 N에 넘어짐, 시뮬레이션). Part 3(#5)에 남은 것: 재현성 해석, 영상, §4 체크
-- **Part 6(#8) BLE 경로 시작** (세션 22): policy 펌웨어에 BLE NUS(`NU54-BAL`), OnePlus 3T + nRF Toolbox에서 CLI 명령 실행, 연결 중 5 ms 루프 overrun 0. 다음은 `policy cmd` + 타임아웃 (Part 4·5와 나란히 진행 가능)
-- 팀 일정: 10/14 오프라인 모임(모터 도착, 부품 확인, HW 담당과 기구 정보 논의) · **11/25 최종 발표**
+- 현재 Part: **5 (명령 조건, #7)와 시연 준비(#12)**. 실물 펌웨어 `firmware/projects/policy`에 정책 5개 (`policy sel 1~5`). **sel 4**(Part 4 DR 9b2)는 보정 없이 6/6 자립, **sel 5**(Part 5 명령 조건)는 실물 6/6 넘어지지 않고 회전 명령은 목표 가까이, 앞뒤 속도 명령은 약 30 %, 명령 0에서 5~7 cm/s 앞으로 흐름 (세션 23)
+- **세션 24 시뮬레이션 PD vs RL**: Bala2 PD 게인(7/0.5)은 nu54에서 1.4초에 넘어짐. KP 50~70으로 맞춘 PD는 2 N 밀기도 버티지만 IMU 오프셋 ±0.02 rad(1.1°)부터 넘어짐. RL sel 3~5는 오프셋 ±0.1에서 모두 버팀. 시연 영상 `workspace/nu54/05-command-conditioning/results/video/pd_vs_rl_all.mp4`
+- 다음 할 일: #12 실물 사전 시험(물건 올리기, 바닥 바꾸기), #7 속도 추종 재학습(값 하나만 바꾸기), #8 휴대폰 20 Hz 명령 RUN. 사용자 몫: `experiments.md` Part 3~5 해석 칸, `rl-notes.md` 답
+- 남은 정리: Part 3(#5) 재현성 해석·영상·§4 체크, Part 2.5(#4) 해석, Part 1(#2) `rl-notes.md` 답, HW #9 (LED 저항, 배선도)
+- 팀 일정: 10/14 오프라인 모임 · 11/25 최종 발표 (지남)
 
 ## 결정 사항
 
@@ -359,3 +358,13 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - `rl-notes.md` Part 5 질문 5개, `experiments.md` Part 5 (해석 칸은 사용자), Issue #7 코멘트
 - 시연 계획 Issue [#12](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/12): 스스로 서기 + 회전 명령 중심 (앞뒤 조이스틱은 뺌), RL vs PID는 시뮬레이션 나란히 비교
 - 회고: [retros/2026-11-29_session23_part5-command.md](retros/2026-11-29_session23_part5-command.md)
+
+### 2026-12-01 — 시뮬레이션 PD vs RL 비교와 시연 영상 (Issue #12, #7, 세션 24)
+
+- 원본 `pid_command_test.ipynb`는 Part 1 PD에 `PITCH_OFFSET`만 더한 것 → pitch 관측 오프셋 조건과 같은 식
+- **스크립트** `workspace/nu54/05-command-conditioning/compare_pd_rl.py`: PD(`clamp(KP·pitch + KD·rate)`)와 RL sel 3·4·5(평균 행동)가 같은 관측(상보 필터, 자이로, 엔코더식 바퀴 속도)을 받음. 30초, 시드 3개, 5초에 무게중심 0.1초 밀기(`mj_applyFT` → `qfrc_applied`, env가 지우지 않음), 질량 ×1.2, 오프셋 ±0.1. `grid`는 PD 게인 30가지
+- 예측 (사용자): PD 7/0.5 30초 섬 · 2 N은 PD만 버팀 · 오프셋 −0.1에서 PD 제자리 · 0.5 N 버티는 PD 게인 있음 → **맞은 것은 마지막 하나**
+- **결과**: PD 7/0.5는 외란 없이 1.4초에 넘어짐. KP 15 이하는 거의 다 넘어지고 KP 25부터 섬, KP 50 이상은 앞뒤 2 N도 버팀. 모든 PD가 오프셋 ±0.1에 약 1초, ±0.02 rad부터 넘어짐 (±0.01만 버팀). RL은 오프셋 ±0.1을 셋 다 버팀(2~7 cm/s 흐름), 2 N은 sel 3만 버팀 (sel 5는 앞 2/3 넘어짐)
+- **영상** `make_compare_video.py` (OSMesa 오프스크린, 2×2, 한글 라벨): 외란 없음 / 오프셋 −0.1 / 앞 2 N, `results/video/pd_vs_rl_*.mp4`, 이어 붙인 `pd_vs_rl_all.mp4` 28초. 컨테이너는 `PYOPENGL_PLATFORM=glx`라 `-e MUJOCO_GL=osmesa -e PYOPENGL_PLATFORM=osmesa` 필요
+- `experiments.md` Part 5 끝에 표·영상 기록 (해석 칸 3개는 사용자), Issue #12·#7 체크리스트·코멘트
+- 회고: [retros/2026-12-01_session24_pd-vs-rl.md](retros/2026-12-01_session24_pd-vs-rl.md)

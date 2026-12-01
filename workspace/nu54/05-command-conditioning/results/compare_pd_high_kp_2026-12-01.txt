@@ -1,0 +1,92 @@
+# 30 s episodes, 3 seeds, push at 5 s for 0.1 s (+ = forward). pitch° = max true |pitch|, drift = mean of max distance from start, v = mean forward velocity over the last 5 s (runs that stayed up), |act| = median
+controller         condition     | result             pitch° drift m  v cm/s  |act|
+PD 20/0.5          none          | 1/3 fall @7.3s       34.2    0.74    -0.4   0.22
+PD 20/0.5          push 0.05 N   | 1/3 fall @7.1s       35.4    0.69    +0.0   0.23
+PD 20/0.5          push 0.5 N    | 1/3 fall @8.6s       34.8    0.89    -3.1   0.29
+PD 20/0.5          push 2 N      | 2/3 fall @6.5s       33.8    0.47    +0.0   0.27
+PD 20/0.5          push -2 N     | 3/3 fall @5.4s       37.4    0.97    +nan   0.38
+PD 20/0.5          mass x1.2     | all up                2.9    0.38    +0.0   0.06
+PD 20/0.5          offset -0.1   | 3/3 fall @0.9s       40.5    0.22    +nan   0.81
+PD 20/0.5          offset +0.1   | 3/3 fall @0.8s       44.2    0.20    +nan   0.91
+
+PD 25/0            none          | all up                3.4    0.29    -1.0   0.16
+PD 25/0            push 0.05 N   | all up                3.4    0.23    +1.4   0.16
+PD 25/0            push 0.5 N    | all up                3.4    0.24    +0.2   0.11
+PD 25/0            push 2 N      | 3/3 fall @6.6s       33.4    0.31    +nan   0.29
+PD 25/0            push -2 N     | 3/3 fall @6.7s       35.4    0.83    +nan   0.30
+PD 25/0            mass x1.2     | all up                3.5    0.27    +0.6   0.16
+PD 25/0            offset -0.1   | 3/3 fall @1.0s       40.5    0.24    +nan   0.88
+PD 25/0            offset +0.1   | 3/3 fall @0.8s       45.3    0.21    +nan   1.00
+
+PD 25/0.5          none          | all up                2.9    0.40    +1.1   0.16
+PD 25/0.5          push 0.05 N   | all up                2.9    0.32    -0.2   0.16
+PD 25/0.5          push 0.5 N    | all up                2.9    0.27    +0.3   0.11
+PD 25/0.5          push 2 N      | 3/3 fall @6.8s       33.4    0.37    +nan   0.32
+PD 25/0.5          push -2 N     | 3/3 fall @6.7s       36.0    0.96    +nan   0.33
+PD 25/0.5          mass x1.2     | all up                2.9    0.31    -0.0   0.10
+PD 25/0.5          offset -0.1   | 3/3 fall @1.0s       40.4    0.24    +nan   0.82
+PD 25/0.5          offset +0.1   | 3/3 fall @0.9s       45.3    0.21    +nan   0.94
+
+PD 25/1            none          | all up                2.5    0.23    -0.1   0.16
+PD 25/1            push 0.05 N   | all up                2.5    0.26    +0.6   0.16
+PD 25/1            push 0.5 N    | all up                2.5    0.23    +0.0   0.16
+PD 25/1            push 2 N      | 3/3 fall @6.8s       33.5    0.44    +nan   0.28
+PD 25/1            push -2 N     | 3/3 fall @6.8s       37.3    1.12    +nan   0.28
+PD 25/1            mass x1.2     | all up                2.5    0.28    -0.2   0.15
+PD 25/1            offset -0.1   | 3/3 fall @1.1s       40.5    0.24    +nan   0.78
+PD 25/1            offset +0.1   | 3/3 fall @0.9s       45.7    0.22    +nan   0.89
+
+PD 35/0.5          none          | all up                2.8    0.23    +0.4   0.16
+PD 35/0.5          push 0.05 N   | all up                2.8    0.19    +0.1   0.16
+PD 35/0.5          push 0.5 N    | all up                2.8    0.20    -0.0   0.16
+PD 35/0.5          push 2 N      | 3/3 fall @8.6s       32.7    1.67    +nan   0.54
+PD 35/0.5          push -2 N     | 3/3 fall @8.2s       35.3    1.68    +nan   0.46
+PD 35/0.5          mass x1.2     | all up                2.8    0.23    +0.1   0.16
+PD 35/0.5          offset -0.1   | 3/3 fall @1.0s       40.3    0.26    +nan   0.84
+PD 35/0.5          offset +0.1   | 3/3 fall @0.9s       45.2    0.22    +nan   0.94
+
+PD 35/1            none          | all up                2.6    0.20    -0.3   0.16
+PD 35/1            push 0.05 N   | all up                2.6    0.19    +0.1   0.16
+PD 35/1            push 0.5 N    | all up                2.6    0.20    -0.1   0.16
+PD 35/1            push 2 N      | 3/3 fall @8.2s       32.9    2.83    +nan   0.69
+PD 35/1            push -2 N     | 3/3 fall @8.4s       34.5    2.41    +nan   0.61
+PD 35/1            mass x1.2     | all up                2.6    0.18    -0.2   0.15
+PD 35/1            offset -0.1   | 3/3 fall @1.1s       40.4    0.26    +nan   0.81
+PD 35/1            offset +0.1   | 3/3 fall @0.9s       46.2    0.23    +nan   0.92
+
+PD 50/0.5          none          | all up                2.8    0.14    +0.0   0.15
+PD 50/0.5          push 0.05 N   | all up                2.8    0.17    +0.4   0.15
+PD 50/0.5          push 0.5 N    | all up                2.8    0.14    -0.3   0.16
+PD 50/0.5          push 2 N      | all up                3.3    1.18    +0.5   0.16
+PD 50/0.5          push -2 N     | all up                2.9    1.09    +0.3   0.16
+PD 50/0.5          mass x1.2     | all up                2.8    0.15    -0.0   0.15
+PD 50/0.5          offset -0.1   | 3/3 fall @1.1s       40.5    0.27    +nan   0.86
+PD 50/0.5          offset +0.1   | 3/3 fall @0.9s       45.5    0.23    +nan   0.97
+
+PD 50/1            none          | all up                2.7    0.20    -0.1   0.15
+PD 50/1            push 0.05 N   | all up                2.7    0.16    +0.0   0.15
+PD 50/1            push 0.5 N    | all up                2.7    0.17    +0.2   0.15
+PD 50/1            push 2 N      | all up                2.7    0.77    -0.0   0.16
+PD 50/1            push -2 N     | all up                2.8    1.73    -0.0   0.16
+PD 50/1            mass x1.2     | all up                2.7    0.17    +0.4   0.15
+PD 50/1            offset -0.1   | 3/3 fall @1.1s       40.0    0.27    +nan   0.82
+PD 50/1            offset +0.1   | 3/3 fall @0.9s       43.6    0.23    +nan   0.94
+
+PD 70/1            none          | all up                2.7    0.11    +0.0   0.15
+PD 70/1            push 0.05 N   | all up                2.7    0.12    +0.2   0.15
+PD 70/1            push 0.5 N    | all up                2.7    0.13    -0.2   0.15
+PD 70/1            push 2 N      | all up                2.7    0.52    +0.1   0.15
+PD 70/1            push -2 N     | all up                2.7    0.67    +0.2   0.15
+PD 70/1            mass x1.2     | all up                2.7    0.14    +0.3   0.14
+PD 70/1            offset -0.1   | 3/3 fall @1.1s       40.5    0.27    +nan   0.87
+PD 70/1            offset +0.1   | 3/3 fall @1.0s       46.5    0.24    +nan   0.96
+
+PD 70/2            none          | all up                2.5    0.11    +0.0   0.14
+PD 70/2            push 0.05 N   | all up                2.5    0.11    +0.1   0.15
+PD 70/2            push 0.5 N    | all up                2.5    0.10    +0.0   0.15
+PD 70/2            push 2 N      | all up                2.6    0.72    +0.2   0.15
+PD 70/2            push -2 N     | all up                2.5    0.57    +0.0   0.15
+PD 70/2            mass x1.2     | all up                2.5    0.11    -0.1   0.14
+PD 70/2            offset -0.1   | 3/3 fall @1.1s       40.1    0.28    +nan   0.82
+PD 70/2            offset +0.1   | 3/3 fall @1.0s       44.0    0.24    +nan   0.92
+

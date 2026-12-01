@@ -1,0 +1,28 @@
+controller         condition     | result             pitch° drift m  v cm/s  |act|
+PD 25/1            offset -0.05  | 3/3 fall @1.7s       36.8    0.36    +nan   0.57
+PD 25/1            offset -0.03  | 3/3 fall @3.0s       35.8    0.50    +nan   0.42
+PD 25/1            offset -0.02  | 3/3 fall @4.0s       34.4    0.63    +nan   0.40
+PD 25/1            offset -0.01  | 1/3 fall @7.3s       33.3    1.94   +11.3   0.34
+PD 25/1            offset +0.01  | 3/3 fall @3.2s       35.9    0.78    +nan   0.61
+PD 25/1            offset +0.02  | 3/3 fall @2.2s       38.1    0.54    +nan   0.67
+PD 25/1            offset +0.03  | 3/3 fall @1.8s       37.4    0.45    +nan   0.71
+PD 25/1            offset +0.05  | 3/3 fall @1.3s       41.0    0.32    +nan   0.77
+
+PD 50/0.5          offset -0.05  | 3/3 fall @2.0s       36.3    0.44    +nan   0.67
+PD 50/0.5          offset -0.03  | 3/3 fall @3.8s       35.5    0.68    +nan   0.50
+PD 50/0.5          offset -0.02  | 3/3 fall @7.0s       34.3    1.18    +nan   0.45
+PD 50/0.5          offset -0.01  | all up                1.9    0.82    +3.7   0.20
+PD 50/0.5          offset +0.01  | all up                3.3    1.09    -3.0   0.20
+PD 50/0.5          offset +0.02  | 3/3 fall @3.6s       37.7    1.18    +nan   0.74
+PD 50/0.5          offset +0.03  | 3/3 fall @2.2s       39.5    0.58    +nan   0.75
+PD 50/0.5          offset +0.05  | 3/3 fall @1.4s       40.3    0.36    +nan   0.81
+
+PD 70/1            offset -0.05  | 3/3 fall @2.1s       35.9    0.47    +nan   0.67
+PD 70/1            offset -0.03  | 3/3 fall @4.5s       35.3    0.80    +nan   0.49
+PD 70/1            offset -0.02  | 3/3 fall @9.2s       34.6    1.73    +nan   0.45
+PD 70/1            offset -0.01  | all up                1.7    0.66    +2.1   0.19
+PD 70/1            offset +0.01  | all up                3.0    0.72    -1.6   0.13
+PD 70/1            offset +0.02  | 3/3 fall @3.4s       36.7    1.13    +nan   0.73
+PD 70/1            offset +0.03  | 3/3 fall @2.4s       37.2    0.72    +nan   0.79
+PD 70/1            offset +0.05  | 3/3 fall @1.5s       39.8    0.39    +nan   0.82
+
