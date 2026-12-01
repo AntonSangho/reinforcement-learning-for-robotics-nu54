@@ -1,0 +1,7 @@
+[NbConvertApp] Converting notebook train_with_ppo_cmd_nu54.ipynb to notebook
+/opt/rl-env/lib/python3.12/site-packages/IPython/paths.py:60: UserWarning: IPython dir '/config/.ipython' is not a writable location, using a temp directory.
+  warn("IPython dir '{}' is not a writable location,"
+/opt/rl-env/lib/python3.12/site-packages/IPython/paths.py:60: UserWarning: IPython dir '/config/.ipython' is not a writable location, using a temp directory.
+  warn("IPython dir '{}' is not a writable location,"
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 79680 bytes to train_with_ppo_cmd_nu54_run.ipynb

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" font-family="'Noto Sans CJK KR','Noto Sans KR',sans-serif">
+<rect width="1280" height="560" fill="#ffffff"/>
+<text x="640.0" y="70" text-anchor="middle" font-size="40" font-weight="700" fill="#222">강화학습 셀프 밸런싱 로봇 만들기</text>
+<text x="640.0" y="112" text-anchor="middle" font-size="22" fill="#666">NU54-DK(nRF54L15)와 직접 만든 섀시로 진행하는 6단계</text>
+<polygon points="40.0,170.0 235.7,170.0 261.7,320.0 235.7,470.0 40.0,470.0" fill="#dfe7f3" stroke="#ffffff" stroke-width="4"/>
+<text x="137.8" y="265" text-anchor="middle" font-size="54" font-weight="700" fill="#2b3a55">1</text>
+<text x="137.8" y="335" text-anchor="middle" font-size="27" font-weight="600" fill="#2b3a55">로봇 모델을</text>
+<text x="137.8" y="371" text-anchor="middle" font-size="27" font-weight="600" fill="#2b3a55">시뮬레이터로</text>
+<text x="137.8" y="442" text-anchor="middle" font-size="19" fill="#5b6b85">✓ 완료</text>
+<polygon points="235.7,170.0 431.3,170.0 457.3,320.0 431.3,470.0 235.7,470.0 261.7,320.0" fill="#ffe3b8" stroke="#ffffff" stroke-width="4"/>
+<text x="346.5" y="265" text-anchor="middle" font-size="54" font-weight="700" fill="#3a2600">2</text>
+<text x="346.5" y="335" text-anchor="middle" font-size="27" font-weight="600" fill="#3a2600">PPO로</text>
+<text x="346.5" y="371" text-anchor="middle" font-size="27" font-weight="600" fill="#3a2600">균형 학습</text>
+<text x="346.5" y="442" text-anchor="middle" font-size="19" fill="#7a4a00">✓ 완료</text>
+<polygon points="431.3,170.0 627.0,170.0 653.0,320.0 627.0,470.0 431.3,470.0 457.3,320.0" fill="#ffe3b8" stroke="#ffffff" stroke-width="4"/>
+<text x="542.2" y="265" text-anchor="middle" font-size="54" font-weight="700" fill="#3a2600">3</text>
+<text x="542.2" y="335" text-anchor="middle" font-size="27" font-weight="600" fill="#3a2600">실제 로봇에</text>
+<text x="542.2" y="371" text-anchor="middle" font-size="27" font-weight="600" fill="#3a2600">올리기</text>
+<text x="542.2" y="442" text-anchor="middle" font-size="19" fill="#7a4a00">✓ 완료</text>
+<polygon points="627.0,170.0 822.7,170.0 848.7,320.0 822.7,470.0 627.0,470.0 653.0,320.0" fill="#ffe3b8" stroke="#ffffff" stroke-width="4"/>
+<text x="737.8" y="265" text-anchor="middle" font-size="54" font-weight="700" fill="#3a2600">4</text>
+<text x="737.8" y="335" text-anchor="middle" font-size="27" font-weight="600" fill="#3a2600">도메인</text>
+<text x="737.8" y="371" text-anchor="middle" font-size="27" font-weight="600" fill="#3a2600">랜덤화</text>
+<text x="737.8" y="442" text-anchor="middle" font-size="19" fill="#7a4a00">✓ 완료</text>
+<polygon points="822.7,170.0 1018.3,170.0 1044.3,320.0 1018.3,470.0 822.7,470.0 848.7,320.0" fill="#f1f1f1" stroke="#ffffff" stroke-width="4"/>
+<text x="933.5" y="265" text-anchor="middle" font-size="54" font-weight="700" fill="#9a9a9a">5</text>
+<text x="933.5" y="335" text-anchor="middle" font-size="27" font-weight="600" fill="#9a9a9a">명령 추가</text>
+<text x="933.5" y="371" text-anchor="middle" font-size="27" font-weight="600" fill="#9a9a9a">(전진·회전)</text>
+<text x="933.5" y="442" text-anchor="middle" font-size="19" fill="#b0b0b0">예정</text>
+<polygon points="1018.3,170.0 1214.0,170.0 1240.0,320.0 1214.0,470.0 1018.3,470.0 1044.3,320.0" fill="#f1f1f1" stroke="#ffffff" stroke-width="4"/>
+<text x="1129.2" y="265" text-anchor="middle" font-size="54" font-weight="700" fill="#9a9a9a">6</text>
+<text x="1129.2" y="335" text-anchor="middle" font-size="27" font-weight="600" fill="#9a9a9a">휴대폰으로</text>
+<text x="1129.2" y="371" text-anchor="middle" font-size="27" font-weight="600" fill="#9a9a9a">원격 조종</text>
+<text x="1129.2" y="442" text-anchor="middle" font-size="19" fill="#b0b0b0">예정</text>
+<path d="M261.7,488 L261.7,500 L822.7,500 L822.7,488" fill="none" stroke="#e08a00" stroke-width="4"/>
+<text x="542.2" y="540" text-anchor="middle" font-size="26" font-weight="700" fill="#c06f00">이번 글</text>
+<text x="137.8" y="540" text-anchor="middle" font-size="22" fill="#5b6b85">지난 글</text>
+</svg>
