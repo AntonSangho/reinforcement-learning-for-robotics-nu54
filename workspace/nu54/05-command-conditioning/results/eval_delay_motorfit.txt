@@ -1,0 +1,9 @@
+== results/phase10/best_model.cleanrl_model  offset +0.00
+ delay steps (ms) | rate sd | act sd | peak Hz | result
+    0 (  0 ms)   |   0.02  |  0.04  |   0.2   | OK
+    1 (  5 ms)   |   0.05  |  0.07  |   1.2   | OK
+    2 ( 10 ms)   |   0.06  |  0.09  |   1.2   | OK
+    3 ( 15 ms)   |   0.07  |  0.08  |   1.7   | OK
+    4 ( 20 ms)   |   0.02  |  0.03  |   5.0   | OK
+    6 ( 30 ms)   |   0.09  |  0.08  |   1.7   | OK
+    8 ( 40 ms)   |   0.11  |  0.09  |   1.5   | OK

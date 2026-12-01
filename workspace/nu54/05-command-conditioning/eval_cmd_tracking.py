@@ -32,7 +32,7 @@ sys.path.append("/workspace/software")
 from balance_bot_env_cmd import BalanceBotEnv, DomainRandomConfig  # noqa: E402
 from rl.ppo_trainer import Agent, PPOConfig  # noqa: E402
 
-MJCF_PATH = "/workspace/nu54/FreeCAD/nu54/nu54.xml"
+MJCF_PATH = os.environ.get("NU54_MJCF", "/workspace/nu54/FreeCAD/nu54/nu54.xml")
 HIDDEN = int(os.environ.get("NU54_HIDDEN", 48))
 VEL_MAX = float(os.environ.get("NU54_VEL_MAX", 0.25))
 YAW_MAX = float(os.environ.get("NU54_YAW_MAX", 1.0))

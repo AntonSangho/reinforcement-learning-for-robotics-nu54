@@ -131,6 +131,7 @@ class BalanceBotEnv(gym.Env):
         yaw_max=2.0,
         tip_threshold_deg=30.0,
         domain_rand=None,
+        vel_target_ramp=0.0,
     ):
         """
         Constructor: Initialize the balance bot environment
@@ -272,6 +273,11 @@ class BalanceBotEnv(gym.Env):
         # Save max velocity values
         self.vel_max = vel_max
         self.yaw_max = yaw_max
+
+        # NU54 (session 28): acceleration limit (m/s^2, 0 = off) on the velocity TARGET used in the
+        # reward only. The observation still carries the stepped cmd_vel.
+        self.vel_target_ramp = vel_target_ramp
+        self._vel_target_f = 0.0
 
         # Save tip threshold
         self.tip_threshold_deg = tip_threshold_deg
@@ -424,6 +430,7 @@ class BalanceBotEnv(gym.Env):
         # Optionally sample a new command for the episode (set to zero if DR not used)
         self._cmd_vel = 0.0
         self._cmd_yaw = 0.0
+        self._vel_target_f = 0.0
         if self.dr is not None:
             if self.np_random.random() >= self.dr.cmd_zero_prob:
                 self._cmd_vel = float(self.np_random.uniform(*self.dr.cmd_vel_range))
@@ -588,6 +595,10 @@ class BalanceBotEnv(gym.Env):
 
         # Scale normalized commands to actual rates
         vel_target = self._cmd_vel * self.vel_max
+        if self.vel_target_ramp > 0.0:
+            step_max = self.vel_target_ramp * self.model.opt.timestep
+            self._vel_target_f += float(np.clip(vel_target - self._vel_target_f, -step_max, step_max))
+            vel_target = self._vel_target_f
         yaw_target = self._cmd_yaw * self.yaw_max
 
         # Penalties
@@ -599,7 +610,7 @@ class BalanceBotEnv(gym.Env):
         
         # Position penalty (from new "stand still" origin)
         # Only active when commanded to stand still
-        if vel_target == 0.0 and yaw_target == 0.0:
+        if self._cmd_vel == 0.0 and yaw_target == 0.0:
             x_pos = self.data.qpos[0] - self._cmd_zero_pos[0]
             y_pos = self.data.qpos[1] - self._cmd_zero_pos[1]
             position_penalty = self.position_penalty_coef * (x_pos**2 + y_pos**2)
