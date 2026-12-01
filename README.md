@@ -31,7 +31,7 @@ MuJoCo 시뮬레이터에서 **강화학습(PPO)으로 학습한 정책**을 실
 | 3 | Sim → Real: NU54-DK에 정책 배포 | 🟡 | [#5](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/5) | — |
 | 4 | Domain Randomization | 🟡 | [#6](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/6) | — |
 | 5 | 명령(전진·후진·회전) 추가 | 🟡 | [#7](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/7) | — |
-| 6 | RC 밸런스 봇 (BLE + Flutter 앱, QR로 로봇 선택) | 🟡 | [#8](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/8) | — |
+| 6 | RC 밸런스 봇 (BLE + Flutter 앱) | 🟡 | [#8](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/8) | — |
 
 ⬜ 시작 전 · 🟡 진행 중 · ✅ 완료 · ⏭ 건너뜀 — 날짜별 기록과 다음 할 일: [docs/00_progress.md](docs/00_progress.md)
 
@@ -58,7 +58,7 @@ MuJoCo 시뮬레이터에서 **강화학습(PPO)으로 학습한 정책**을 실
         ↓
 [5] 목표 속도·회전 명령을 따르도록 학습
         ↓
-[6] Flutter 앱으로 QR 찍어 로봇 선택 → BLE로 조종
+[6] Flutter 앱으로 로봇(`NU54-BAL`)을 찾아 연결 → BLE로 조종
 ```
 
 ## 하드웨어
