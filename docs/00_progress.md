@@ -464,3 +464,17 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - **휴대폰 페이지 dump 버튼 되살림** (`workspace/nu54/06-rc/phone_stick/index.html`: 기존 `dump()`에 버튼 연결). 케이블 없는 RUN(바퀴 든 채, 약 13 s) 뒤 휴대폰에서 dump → 첫 시도 21,959 B `_partial`: USB dump의 앞부분과 일치하나 **마지막 63 B(끝 행 일부·`end`)가 없고** `ble info` drop 63 B. 연결 간격 30 ms·MTU 244. 원인(코드 분석): 마지막 조각을 보내는 flush 작업이 system workqueue에서 `-ENOMEM`이면 `k_msleep`로 기다림 → 같은 workqueue의 notify 완료 처리가 막혀 500 ms 뒤 버림 (노트북 bleak은 간격이 짧아 안 나타남)
 - **수정 `ble_nus.c`**: `bleNusTxSend(conn, can_wait)`, flush 작업은 `can_wait=false`로 한 번만 시도하고 -ENOMEM이면 `tx_len`을 두고 2 ms 뒤 재예약(500 ms 넘으면 포기·drop 계산). J-Link 플래시 `Program & Verify` O.K.
 - 재시험 (연결 간격 45 ms): 17,207 B(205행)를 `end`까지 받아 `_partial` 없음, 데이터 행이 USB dump와 모두 동일(휴대폰 쪽만 끝에 `cli# ` 프롬프트가 붙음), `ble info` **0 drop**. 기록 `workspace/nu54/06-rc/results/real/2026-12-01_runQ2_phone_dump_no_cable.txt`(성공), `..._runQ2a_..._partial_before_fix.txt`(수정 전). 한계: 바퀴가 뜬 짧은 RUN, 한 번씩만 시험(수정 전·후 각 1회라 재현성은 약함)
+
+### 2026-12-02 — Flutter 앱 첫 버전: 스캔·연결·썸스틱 (Issue #8, 세션 31)
+
+- 요청 (사용자): "이제 flutter앱을 개발하면되나요?" → 결정: **팀 공동 작업 없이 개인이 각자**, 앱은 **이 저장소**, 첫 화면은 **간소화**
+- **Flutter 3.50.1** 설치 (`~/flutter`, `git clone -b stable`, `flutter config --android-sdk ~/Android/Sdk`). Android 쪽은 JDK 17 + SDK 34가 이미 있었고 `flutter doctor`의 cmdline-tools·Linux 경고는 이 앱에 필요 없음. PATH는 셸마다 `export PATH=$HOME/flutter/bin:$PATH ANDROID_HOME=$HOME/Android/Sdk` (`.bashrc`에는 안 넣음)
+- **앱** `workspace/nu54/06-rc/flutter_app/` (`lib/nu54_link.dart` BLE, `lib/main.dart` 화면): 연결(스캔 `NU54` → 연결) · STOP · vel/yaw 최대 슬라이더(기본 0.3 / 0.5) · 썸스틱. 웹 `phone_stick`과 같은 순서: 연결 → MTU 247 → 알림 → 0.5 s → `policy cmd timeout 300` → `policy offset -12.5` → 50 ms마다 `policy cmd`. 앱이 가려지면 전송 멈춤. reset·dump·info·offset 칸은 뺌
+- **BLE 패키지는 `flutter_reactive_ble`(BSD)**: `flutter_blue_plus` 2.x는 빌드 때 패키지·앱 이름을 보내는 라이선스 핑이 있고 `License.nonprofit` 선언이 필요해 쓰지 않음. 권한은 `permission_handler`. `reactive_ble_mobile`이 compileSdk 37을 요구해 앱 `compileSdk = 37` (minSdk·targetSdk는 flutter 기본값)
+- **시험 (OnePlus 3T, Android 9, 디버그 APK, 모터 안 돌림 `mode off`)**:
+  - 보드가 Chrome 옛 탭(썸스틱 페이지)과 연결돼 `adv: stopped` → 앱이 "NU54-BAL을 못 찾음". 탭을 닫은 뒤 연결됨
+  - 첫 연결에서 `policy info`가 offset 0·timeout 0 → **앱이 한 번만 보낸 두 줄이 사라짐** (알림 구독 시점을 앱이 모르고, 펌웨어는 채널이 열릴 때 수신 큐를 비움). 스트림은 계속 오니 티가 안 났음. 고침: 보드 에코가 올 때까지 재시도(`_sendConfirmed`)
+  - 전송률 13 Hz (쓰기 하나가 약 75 ms) → 쓰기를 최대 2개 겹쳐 보내게 해 **21 Hz, err 0**
+  - 재시험: 보드 `pitch offset -12.5 deg`, `timeout 300 ms`, 스틱 위 → `cmd vel 0.30`, 왼쪽 → `cmd yaw +0.48` (adb `input swipe`로 누른 채 시리얼 `policy info`)
+- **못 한 것**: 앱으로 **실물 RUN 조종** (바닥), 앱 background/끊김 때 보드 쪽 timeout 동작, Android 12+ 권한 흐름 (Android 9만 시험), 릴리스 빌드
+- 회고: [retros/2026-12-02_session31_flutter-app.md](retros/2026-12-02_session31_flutter-app.md)
