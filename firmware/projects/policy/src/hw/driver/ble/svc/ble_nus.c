@@ -53,7 +53,7 @@ static uint32_t bleNusDrvWrite(uint8_t *p_data, uint32_t length);
 static void bleNusReceived(struct bt_conn *p_conn, const uint8_t *const p_data, uint16_t length);
 static void bleNusSendEnabled(enum bt_nus_send_status status);
 
-static bool bleNusTxSend(struct bt_conn *p_conn);
+static bool bleNusTxSend(struct bt_conn *p_conn, bool can_wait);
 static void bleNusTxFlushWork(struct k_work *p_work);
 
 
@@ -187,7 +187,10 @@ uint8_t bleNusDrvRead(void)
 // tx_buf 에 모아서 MTU 가 차면 보낸다. tx_mutex 를 잡은 채로 부른다.
 // 송신 버퍼가 없으면(-ENOMEM) 컨트롤러가 비울 때까지 쉬었다가 다시 보낸다.
 //
-bool bleNusTxSend(struct bt_conn *p_conn)
+// can_wait = false 는 system workqueue(flush 작업)에서 부른다. 여기서 sleep 하면 notify 완료 처리가
+// 막혀 버퍼가 안 돌아오므로, -ENOMEM 이면 tx_len 을 그대로 두고 false 만 돌려 작업이 다시 예약하게 한다.
+//
+bool bleNusTxSend(struct bt_conn *p_conn, bool can_wait)
 {
   uint32_t pre_time = millis();
   bool     ret = false;
@@ -207,6 +210,10 @@ bool bleNusTxSend(struct bt_conn *p_conn)
     if (err != -ENOMEM)               // 연결이 끊겼거나 구독이 꺼졌다. 기다려도 안 된다.
     {
       break;
+    }
+    if (can_wait != true)
+    {
+      return false;                   // 버퍼는 남겨 둔다 (tx_len 유지). 호출한 쪽이 다시 시도한다.
     }
     if ((millis() - pre_time) >= BLE_NUS_TX_TIMEOUT_MS)
     {
@@ -249,7 +256,25 @@ void bleNusTxFlushWork(struct k_work *p_work)
   {
     if (bleNusIsReady() == true && p_conn != NULL)
     {
-      bleNusTxSend(p_conn);
+      static uint32_t first_try = 0;
+
+      if (first_try == 0)
+      {
+        first_try = millis();
+      }
+      if (bleNusTxSend(p_conn, false) == true || tx_len == 0 || (millis() - first_try) >= BLE_NUS_TX_TIMEOUT_MS)
+      {
+        if (tx_len > 0)
+        {
+          tx_drop_cnt += tx_len;      // 500 ms 동안 버퍼가 안 비었다. 포기.
+          tx_len = 0;
+        }
+        first_try = 0;
+      }
+      else
+      {
+        k_work_reschedule(&tx_flush_work, K_MSEC(BLE_NUS_TX_RETRY_MS));
+      }
     }
     else
     {
@@ -304,7 +329,7 @@ uint32_t bleNusDrvWrite(uint8_t *p_data, uint32_t length)
 
     if (tx_len >= mtu)                // 다 찼으면 바로 보낸다
     {
-      if (bleNusTxSend(p_conn) != true)
+      if (bleNusTxSend(p_conn, true) != true)
       {
         break;
       }

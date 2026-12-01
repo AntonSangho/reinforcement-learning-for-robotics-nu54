@@ -17,7 +17,8 @@
     dump()  = pause the stream, "policy stop", then "policy dump" captured until "end"
             -> downloaded as YYYY-MM-DD_HHMMSS_dump.txt (phone Download folder)
                and kept in localStorage (last 20) in case the download is missed.
-            NOT wired to a button: a 30 KB dump over BLE hung the board (note by the button handlers).
+            Button "dump" is back (session 30): the ble_nus.c tx deadlock is fixed (b439f35).
+            (Session 26's 30 KB dump hung the board before that fix.) Press it only after the RUN ended.
     The 20 Hz stream turns on by itself after connecting, and off when the tab is hidden
     (an old tab still streaming in the background broke the dump writes in session 26).
 -->
@@ -44,6 +45,7 @@
   <button id="btnStream">전송 꺼짐</button>
   <button id="btnInfo">info</button>
   <button id="btnReset">reset</button>
+  <button id="btnDump">dump</button>
   <button id="btnStop" class="stop">STOP</button>
   <div id="status">연결 안 됨</div>
 </header>
@@ -282,8 +284,7 @@ $('btnStream').onclick = () => {
 $('btnOffset').onclick = sendOffset;
 $('btnInfo').onclick = () => sendNow('policy info\n');
 $('btnReset').onclick = () => sendNow('safety reset\n');
-// No dump button: "policy dump" over BLE hung the board in session 26 (ble_nus.c holds tx_mutex
-// while waiting for TX buffers). Read the dump over USB after the RUN until the firmware is fixed.
+$('btnDump').onclick = dump;   // stops the policy first, so press it only after the RUN ended
 $('btnStop').onclick = async () => { stickX = stickY = 0; await sendNow('policy stop\n'); };
 for (const id of ['velMax', 'yawMax']) {
   $(id).oninput = () => { $(id + 'V').textContent = parseFloat($(id).value).toFixed(2); };
