@@ -455,3 +455,9 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - 휴대폰 adb 조작: 한글 자판이면 `input text`가 깨짐(영문 전환), 키보드가 전송 버튼을 가림. 시험용 Preset은 삭제하고 연결을 끊어 둠
 - 결정: **QR 코드는 하지 않음** (README·Issue #8 체크리스트 갱신)
 
+### 2026-12-01 — 실제 RUN 기록의 BLE policy dump 시험 (Issue #8, 세션 30)
+
+- 세션 29에서 못 한 시험: 모터 RUN 뒤 `policy dump`를 BLE로 받기. 로봇을 바퀴가 허공에 뜨게 들고 sel 5·offset −12.5·cmd 0, USB 연결 상태로 버튼 시작 → 12 s 뒤 CLI 정지 (step 2636, overrun 0)
+- RUN 뒤 노트북 bleak(`firmware/scripts/ble_cli.py`)으로 `policy dump` 전송: **22,103 B(270줄)를 0.2 s에 `end`까지 수신**, USB `policy dump`와 데이터 264행 모두 동일. 이전에 멈췄던 730 B 지점 통과, 이후에도 CLI·safety 응답 정상, 송신 카운터 600,537 B 0 drop
+- 한계: 바퀴가 뜬 RUN (기록 길이 13 s, 최대 60 s면 약 100 KB), BLE를 RUN 뒤에 연결, 휴대폰 페이지 경유 dump는 시험 안 함
+- 기록 `workspace/nu54/06-rc/results/real/2026-12-01_runQ1_ble_dump_wheels_up.txt`, CLAUDE.md의 "BLE dump하면 보드 멈춤" 문구 갱신
