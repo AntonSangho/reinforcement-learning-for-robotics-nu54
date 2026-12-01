@@ -64,6 +64,7 @@ static uint8_t       rx_buf[BLE_NUS_RX_BUF_LEN];
 static uint8_t       tx_buf[BLE_NUS_TX_BUF_LEN];
 static uint32_t      tx_len = 0;
 static K_MUTEX_DEFINE(tx_mutex);
+static atomic_t      tx_reset = ATOMIC_INIT(0);   // 연결 상태가 바뀌었다 → 모아 둔 송신 데이터를 버린다
 static K_WORK_DELAYABLE_DEFINE(tx_flush_work, bleNusTxFlushWork);
 
 static bool     is_notify_enabled = false;
@@ -105,9 +106,8 @@ void bleNusConnected(struct bt_conn *p_conn)
 {
   qbufferFlush(&rx_q);
 
-  k_mutex_lock(&tx_mutex, K_FOREVER);
-  tx_len = 0;
-  k_mutex_unlock(&tx_mutex);
+  // 연결 콜백은 mutex 를 기다리지 않는다. 송신 쪽이 reset 플래그를 보고 비운다.
+  atomic_set(&tx_reset, 1);
 }
 
 void bleNusDisconnected(struct bt_conn *p_conn)
@@ -116,9 +116,7 @@ void bleNusDisconnected(struct bt_conn *p_conn)
 
   k_work_cancel_delayable(&tx_flush_work);
 
-  k_mutex_lock(&tx_mutex, K_FOREVER);
-  tx_len = 0;                         // 보낼 곳이 없어졌다
-  k_mutex_unlock(&tx_mutex);
+  atomic_set(&tx_reset, 1);           // 보낼 곳이 없어졌다 (송신 루프도 이걸 보고 빠져나온다)
 }
 
 // 호스트가 notify 를 켰을 때만 출력이 나간다.
@@ -214,6 +212,10 @@ bool bleNusTxSend(struct bt_conn *p_conn)
     {
       break;
     }
+    if (atomic_get(&tx_reset) != 0 || bleNusIsReady() != true)
+    {
+      break;                          // 연결이 끊겼다. 기다려도 비워지지 않는다.
+    }
     k_msleep(BLE_NUS_TX_RETRY_MS);    // 폴링이 아니라 sleep
   }
 
@@ -232,7 +234,17 @@ void bleNusTxFlushWork(struct k_work *p_work)
 {
   struct bt_conn *p_conn = bleGetConn();
 
-  k_mutex_lock(&tx_mutex, K_FOREVER);
+  // system workqueue 에서 돈다. 여기서 mutex 를 기다리면 notify 완료 처리(같은 workqueue)가
+  // 막혀 송신 버퍼가 돌아오지 않는다 → 못 잡으면 나중에 다시 한다.
+  if (k_mutex_lock(&tx_mutex, K_NO_WAIT) != 0)
+  {
+    k_work_reschedule(&tx_flush_work, K_MSEC(BLE_NUS_TX_FLUSH_MS));
+    return;
+  }
+  if (atomic_cas(&tx_reset, 1, 0))
+  {
+    tx_len = 0;
+  }
   if (tx_len > 0)
   {
     if (bleNusIsReady() == true && p_conn != NULL)
@@ -273,7 +285,14 @@ uint32_t bleNusDrvWrite(uint8_t *p_data, uint32_t length)
   }
   mtu = MIN(mtu, BLE_NUS_TX_BUF_LEN);
 
-  k_mutex_lock(&tx_mutex, K_FOREVER);
+  if (k_mutex_lock(&tx_mutex, K_MSEC(BLE_NUS_TX_TIMEOUT_MS)) != 0)
+  {
+    return 0;                         // 다른 쪽이 송신 중이다. 오래 막히면 이 출력은 버린다.
+  }
+  if (atomic_cas(&tx_reset, 1, 0))
+  {
+    tx_len = 0;
+  }
 
   while (sent < length)
   {
