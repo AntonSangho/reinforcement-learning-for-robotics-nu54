@@ -5,9 +5,10 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 
 ## 지금 상태
 
-- 현재 Part: **5 (명령 조건, #7)와 시연 준비(#12)**. 실물 펌웨어 `firmware/projects/policy`에 정책 5개 (`policy sel 1~5`). **sel 4**(Part 4 DR 9b2)는 보정 없이 6/6 자립, **sel 5**(Part 5 명령 조건)는 실물 6/6 넘어지지 않고 회전 명령은 목표 가까이, 앞뒤 속도 명령은 약 30 %, 명령 0에서 5~7 cm/s 앞으로 흐름 (세션 23)
+- 현재 Part: **5 (명령 조건, #7)·6 (휴대폰 조종, #8)과 시연 준비(#12)**. 실물 펌웨어 `firmware/projects/policy`에 정책 5개 (`policy sel 1~5`). **sel 4**(Part 4 DR 9b2)는 보정 없이 6/6 자립, **sel 5**(Part 5 명령 조건)는 실물 6/6 넘어지지 않고 회전 명령은 목표 가까이, 앞뒤 속도 명령은 약 30 %, 명령 0에서 5~7 cm/s 앞으로 흐름 (세션 23)
 - **세션 24 시뮬레이션 PD vs RL**: Bala2 PD 게인(7/0.5)은 nu54에서 1.4초에 넘어짐. KP 50~70으로 맞춘 PD는 2 N 밀기도 버티지만 IMU 오프셋 ±0.02 rad(1.1°)부터 넘어짐. RL sel 3~5는 오프셋 ±0.1에서 모두 버팀. 시연 영상 `workspace/nu54/05-command-conditioning/results/video/pd_vs_rl_all.mp4`
-- 다음 할 일: #12 실물 사전 시험(물건 올리기, 바닥 바꾸기), #7 속도 추종 재학습(값 하나만 바꾸기), #8 휴대폰 20 Hz 명령 RUN. 사용자 몫: `experiments.md` Part 3~5 해석 칸, `rl-notes.md` 답
+- **세션 25 휴대폰 조종**: 휴대폰 Chrome 썸스틱 페이지(`workspace/nu54/06-rc/phone_stick/`, Web Bluetooth)로 20 Hz 명령 중 RUN → overrun 0, 회전은 CLI 때와 같음 (±0.5 → ±0.57~0.58 rad/s). 시리얼 CLI가 BLE와 섞이던 문제를 `cli_mgr.c`에서 고침
+- 다음 할 일: #12 시연 리허설(휴대폰으로 서기 + 회전), #7 속도 추종 재학습(값 하나만 바꾸기), #8 QR 내용·Flutter 앱(팀). 모터 A가 B보다 약 8 % 약함 → 바퀴·기어 마찰 점검. 사용자 몫: `experiments.md` Part 3~6 해석 칸, `rl-notes.md` 답
 - 남은 정리: Part 3(#5) 재현성 해석·영상·§4 체크, Part 2.5(#4) 해석, Part 1(#2) `rl-notes.md` 답, HW #9 (LED 저항, 배선도)
 - 팀 일정: 10/14 오프라인 모임 · 11/25 최종 발표 (지남)
 
@@ -42,6 +43,8 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 | 2026-11-29 | 실물 RUN은 버튼 전에 safety pitch를 여러 번 읽어 **±3° 안에 가만히** 있을 때 시작, 여러 RUN은 `policy_run_watch_multi.sh`로 매번 dump | 시작 직후 앞으로 돌던 RUN이 1.7 s 안에 넘어졌고, 버튼을 여러 번 누르면 dump가 덮어써짐 (세션 21) |
 | 2026-11-29 | Part 6 조종 경로는 policy 펌웨어에 **BLE NUS**를 붙여 CLI부터 시험, 휴대폰은 OnePlus 3T(Android 9) | nu54v-dk `ble_nus`를 그대로 재사용, 앱 없이 nRF Toolbox로 경로·루프 영향을 먼저 확인 (세션 22) |
 | 2026-11-29 | CLI는 CR과 **LF 둘 다 Enter**로 받음 (CR+LF는 한 번) | nRF Toolbox 등 BLE 터미널은 LF를 보냄 (세션 22) |
+| 2026-12-01 | 휴대폰 조종 시험은 **Chrome Web Bluetooth 썸스틱 페이지**로 (Flutter 앱 전 시제품) | 원문 Part 6과 같은 브라우저 썸스틱 방식, 앱 없이 20 Hz 명령을 만들 수 있음. nRF Toolbox는 손으로 눌러야 함 (세션 25, 사용자 결정) |
+| 2026-12-01 | CLI는 로컬 UART 입력 뒤 **1초 동안 UART에 머묾**, 채널을 바꿀 때 줄 버퍼를 비우고 BLE의 묵은 입력은 버림 | 휴대폰 20 Hz 중 시리얼 `policy stop`이 5번 모두 묻힘 (한 글자씩 처리 + 줄 버퍼 공유). 고친 뒤 모두 첫 시도에 실행 (세션 25, 사용자 결정) |
 
 ## 기록
 
@@ -368,3 +371,16 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - **영상** `make_compare_video.py` (OSMesa 오프스크린, 2×2, 한글 라벨): 외란 없음 / 오프셋 −0.1 / 앞 2 N, `results/video/pd_vs_rl_*.mp4`, 이어 붙인 `pd_vs_rl_all.mp4` 28초. 컨테이너는 `PYOPENGL_PLATFORM=glx`라 `-e MUJOCO_GL=osmesa -e PYOPENGL_PLATFORM=osmesa` 필요
 - `experiments.md` Part 5 끝에 표·영상 기록 (해석 칸 3개는 사용자), Issue #12·#7 체크리스트·코멘트
 - 회고: [retros/2026-12-01_session24_pd-vs-rl.md](retros/2026-12-01_session24_pd-vs-rl.md)
+
+### 2026-12-01 — 휴대폰 20 Hz 명령 RUN, CLI 채널 섞임 수정 (Issue #8, 세션 25)
+
+- 세션 시작에 #12 준비 순서 2(물건 올리기·바닥 바꾸기)를 고르고 예측을 묻던 중 사용자가 "지금은 필요 없다"고 결정 → 남은 작업 목록을 정리하고 **#8 휴대폰 20 Hz RUN**을 고름. 학습 때 질량 랜덤화는 섀시 질량 숫자만 바꾸고 무게중심·관성은 그대로라는 점은 확인해 둠 (`balance_bot_env_cmd.py:405`)
+- 명령 도구: 사용자 결정으로 **휴대폰 Chrome 웹 페이지** (노트북 bleak 대신). `workspace/nu54/06-rc/phone_stick/index.html`: Web Bluetooth로 NUS 연결, 썸스틱, 50 ms마다 `policy cmd <vel> <yaw>`, vel 최대 기본 0·yaw 최대 0.5, STOP 버튼, Hz·쓰기 지연 표시. 노트북 `python3 -m http.server 8000` + `adb reverse tcp:8000 tcp:8000` → 휴대폰 `http://localhost:8000/` (보안 문맥). Chrome 101, 첫 실행 약관은 사용자가 동의
+- 연결 직후 `policy cmd timeout 300`이 사라짐: 알림을 켠 직후 첫 채널 전환에서 `logOpen`이 BLE uart를 처음 열며 `bleNusDrvOpen`이 수신 큐를 비움 (세션 22 "첫 명령 묻힘"의 원인) → 페이지가 0.5 s 뒤에 보냄
+- **DRY 측정** (sel 5): 연결만 주기 4075\~5057 µs·작업 최대 1254 µs → 20 Hz 전송 중 4346\~5432 µs·2130 µs, 모두 overrun 0. 휴대폰 19\~20 Hz, 쓰기 지연 평균 17\~23 ms·최대 58 ms
+- **CLI 채널 섞임**: 20 Hz 전송 중 시리얼 `policy dry`·`policy stop`(5번)이 묻힘. 원인: `cliMain()`은 한 번에 한 글자만 처리하고 `cli_mgr`가 글자마다 채널을 다시 골라, UART·BLE 반쪽 줄이 같은 줄 버퍼에 섞임 (휴대폰 화면 `cli# p` / `olicy cmd ...`). **수정**: 로컬 입력 뒤 1 s 동안 UART에 머묾, 채널 바꿀 때 `cliLineReset()`, BLE로 돌아갈 때 `uartFlush(BLE)` (`cli_mgr.c`, `cli.c/h`). 빌드 FLASH 266076 B, J-Link 플래시·verify. 수정 뒤 20 Hz 중 시리얼 명령 모두 첫 시도에 실행, DRY 4184\~5381 µs·1897 µs, overrun 0
+- 감시 스크립트 `firmware/scripts/policy_run_watch_phone.sh <파일> <초>`: RUN 중에는 CLI를 쓰지 않음 (로컬 명령 하나가 휴대폰 명령을 1 s 멈춤 → cmd timeout 300 ms면 0)
+- RUN 전 점검: 모터 A 2107(첫 회)·2468·2458틱, B 2653·2687틱 → **A가 약 8 % 약함** (세션 20 2.1 %), 두 바퀴 앞으로
+- **벤치 B1** (들고): 스틱 좌우에 바퀴 차 +3.5 / −4.2 rad/s, 사용자 "좌우 바퀴 속도 달라짐". **P1** (명령 0): 25.4 s 넘어지지 않음, 6.9 cm/s 앞으로, 공간 부족으로 버튼 (예측 "세션 23과 같음" 맞음). **P2** (스틱 회전): **+0.5 → +0.58, −0.5 → −0.57 rad/s** (예측 "더 느리거나 끊김"과 다름), 15.5 s 뒤 뒤로 기울고 18.4 s 버튼 정지(원인 미확인). 세 RUN 모두 overrun 0, `imu fail` 0, 작업 최대 2.3\~3.0 ms
+- 기록 `workspace/nu54/06-rc/results/real/2026-12-01_*`, `experiments.md` Part 6 (해석 칸은 사용자), Issue #8 체크리스트·코멘트
+- 회고: [retros/2026-12-01_session25_part6-phone-20hz.md](retros/2026-12-01_session25_part6-phone-20hz.md)

@@ -1,0 +1,51 @@
+
+cli# policy info
+model phase5, mode off, last stop cli
+vel avg 4 (20 ms)
+step 4202, overrun 0, imu fail 0 (run max 0)
+period 4075 ~ 5057 us, work max 1254 us
+infer avg 660.5 us, max 690 us
+accel pitch -0.006 rad
+pitch offset 0.0 deg
+ctrl scale 1 = duty 60 %
+cmd vel 0.00 yaw 0.00 (used), timeout 300 ms
+      ms    pitch     rate    vel_l    vel_r  raw_l  raw_r    act_l    act_r duty_l duty_r  cmd_v  cmd_y
+   21005   -0.005    0.002     0.00     0.00   0.00   0.00   -0.090   -0.076   -5.4   -4.6   0.00   0.00
+
+cli# 
+
+cli# ble info
+init      : True
+name      : NU54-BAL
+connected : True
+  interval: 30.00 ms
+  latency : 0
+  timeout : 4000 ms
+  phy     : tx 1, rx 1
+  data len: tx 123, rx 123
+adv       : stopped
+service   : 1
+  nus
+    mtu   : 244
+    rx    : 24 bytes
+    tx    : 49 bytes, 7 pkt, 0 drop
+
+cli# 
+
+cli# ble info
+init      : True
+name      : NU54-BAL
+connected : True
+  interval: 30.00 ms
+  latency : 0
+  timeout : 4000 ms
+  phy     : tx 1, rx 1
+  data len: tx 123, rx 123
+adv       : stopped
+service   : 1
+  nus
+    mtu   : 244
+    rx    : 24 bytes
+    tx    : 84 bytes, 12 pkt, 0 drop
+
+cli# 

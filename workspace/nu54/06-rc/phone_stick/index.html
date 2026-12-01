@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>NU54-BAL stick</title>
+<!--
+  Part 6 (#8) phone thumbstick over BLE NUS (Web Bluetooth).
+  Sends "policy cmd <vel> <yaw>\n" every 50 ms (20 Hz) to the policy firmware CLI.
+    vel: stick up = +, yaw: stick left = + (firmware: + = left/CCW)
+  Web Bluetooth needs a secure context: serve on the laptop and open http://localhost:<port>/
+  on the phone through `adb reverse tcp:<port> tcp:<port>`.
+  Writes are split into 20-byte chunks (Chrome on Android may not raise the ATT MTU);
+  the firmware CLI joins them until the newline.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: sans-serif; background: #111; color: #eee; touch-action: none; user-select: none; }
+  header { padding: 8px 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { font-size: 16px; padding: 10px 12px; border: 0; border-radius: 6px; background: #345; color: #fff; }
+  button.on { background: #2a6; }
+  button.stop { background: #c22; font-weight: bold; }
+  #status { font-size: 14px; color: #aaa; width: 100%; }
+  #pad { position: relative; width: 300px; height: 300px; margin: 6px auto; border-radius: 50%; background: #223; border: 2px solid #446; }
+  #knob { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: #58a; left: 105px; top: 105px; }
+  .row { padding: 2px 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .row input[type=range] { flex: 1; }
+  #cmd { font-size: 22px; text-align: center; font-family: monospace; }
+  #stats { font-size: 13px; font-family: monospace; padding: 4px 10px; color: #9c9; white-space: pre; }
+  #log { font-size: 11px; font-family: monospace; padding: 4px 10px; color: #bbb; white-space: pre-wrap; height: 140px; overflow: hidden; }
+</style>
+</head>
+<body>
+<header>
+  <button id="btnConn">연결</button>
+  <button id="btnStream">전송 꺼짐</button>
+  <button id="btnInfo">info</button>
+  <button id="btnStop" class="stop">STOP</button>
+  <div id="status">연결 안 됨</div>
+</header>
+
+<div class="row">vel 최대 <input id="velMax" type="range" min="0" max="1" step="0.05" value="0"><span id="velMaxV">0.00</span></div>
+<div class="row">yaw 최대 <input id="yawMax" type="range" min="0" max="1" step="0.05" value="0.5"><span id="yawMaxV">0.50</span></div>
+<div id="cmd">vel 0.00  yaw 0.00</div>
+<div id="pad"><div id="knob"></div></div>
+<div id="stats"></div>
+<div id="log"></div>
+
+<script>
+const NUS_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // phone -> board (write)
+const NUS_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // board -> phone (notify)
+const PERIOD_MS = 50;      // 20 Hz
+const CHUNK = 20;          // ATT MTU 23 - 3
+const TIMEOUT_MS = 300;    // policy cmd timeout: board drops cmd to 0 if we go quiet
+
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+let device = null, rx = null, tx = null;
+let streaming = false;
+let busy = false;            // a write is in flight
+let stickX = 0, stickY = 0;  // -1..1, y up = +
+let st = { sent: 0, skipped: 0, err: 0, latSum: 0, latMax: 0, latN: 0, rxBytes: 0, t0: 0, lastErr: '' };
+let sendTimes = [];
+let logLines = [];
+let rxLine = '';
+
+function log(s) {
+  logLines.push(s);
+  if (logLines.length > 12) logLines.shift();
+  $('log').textContent = logLines.join('\n');
+}
+function setStatus(s) { $('status').textContent = s; }
+
+async function writeLine(line) {
+  const data = enc.encode(line);
+  for (let i = 0; i < data.length; i += CHUNK) {
+    const part = data.slice(i, i + CHUNK);
+    if (rx.writeValueWithoutResponse) await rx.writeValueWithoutResponse(part);
+    else await rx.writeValue(part);
+  }
+}
+
+// One-off command (info, stop, timeout). Waits for any in-flight cmd write first.
+async function sendNow(line) {
+  if (!rx) return;
+  for (let i = 0; i < 20 && busy; i++) await new Promise(r => setTimeout(r, 5));
+  busy = true;
+  try { await writeLine(line); log('> ' + line.trim()); }
+  catch (e) { st.err++; st.lastErr = e.message; log('! ' + e.message); }
+  busy = false;
+}
+
+function cmdValues() {
+  const vMax = parseFloat($('velMax').value), yMax = parseFloat($('yawMax').value);
+  const v = stickY * vMax;
+  const y = -stickX * yMax;          // stick right -> turn right -> yaw negative
+  return [v, y];
+}
+
+async function tick() {
+  const [v, y] = cmdValues();
+  $('cmd').textContent = `vel ${v.toFixed(2)}  yaw ${y.toFixed(2)}`;
+  if (!streaming || !rx) return;
+  if (busy) { st.skipped++; return; }
+  busy = true;
+  const t = performance.now();
+  try {
+    await writeLine(`policy cmd ${v.toFixed(2)} ${y.toFixed(2)}\n`);
+    const dt = performance.now() - t;
+    st.sent++; st.latSum += dt; st.latN++; if (dt > st.latMax) st.latMax = dt;
+    sendTimes.push(t);
+  } catch (e) {
+    st.err++; st.lastErr = e.message;
+  }
+  busy = false;
+}
+
+function showStats() {
+  const now = performance.now();
+  while (sendTimes.length && now - sendTimes[0] > 1000) sendTimes.shift();
+  const el = st.t0 ? ((now - st.t0) / 1000).toFixed(0) : '-';
+  $('stats').textContent =
+    `rate ${sendTimes.length} Hz  sent ${st.sent}  skip ${st.skipped}  err ${st.err}  t ${el} s\n` +
+    `write avg ${(st.latN ? st.latSum / st.latN : 0).toFixed(1)} ms  max ${st.latMax.toFixed(1)} ms  rx ${st.rxBytes} B` +
+    (st.lastErr ? `\nlast err: ${st.lastErr}` : '');
+}
+
+function onNotify(ev) {
+  const s = dec.decode(ev.target.value);
+  st.rxBytes += ev.target.value.byteLength;
+  rxLine += s;
+  const parts = rxLine.split('\n');
+  rxLine = parts.pop();
+  for (const p of parts) {
+    const l = p.replace(/\r/g, '').trim();
+    // per-tick echo and reply are too much to show
+    if (l && !/^(cli# )?policy cmd -?\d/.test(l) && !l.startsWith('cmd vel') && l !== 'cli#') log(l);
+  }
+}
+
+async function connect() {
+  if (device && device.gatt.connected) { device.gatt.disconnect(); return; }
+  if (!navigator.bluetooth) { setStatus('이 브라우저는 Web Bluetooth가 없음'); return; }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'NU54' }],
+      optionalServices: [NUS_SVC],
+    });
+    device.addEventListener('gattserverdisconnected', () => {
+      rx = tx = null; streaming = false; updateButtons();
+      setStatus('끊김 (' + new Date().toLocaleTimeString() + ')'); log('disconnected');
+    });
+    setStatus('연결 중...');
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(NUS_SVC);
+    rx = await svc.getCharacteristic(NUS_RX);
+    tx = await svc.getCharacteristic(NUS_TX);
+    tx.addEventListener('characteristicvaluechanged', onNotify);
+    await tx.startNotifications();          // board moves its CLI to BLE once notify is on
+    setStatus('연결됨: ' + (device.name || '?'));
+    // The firmware moves its CLI to BLE a moment after notify is on, and opening the channel
+    // flushes the BLE RX queue (bleNusDrvOpen) -> anything written before that is lost.
+    await new Promise(r => setTimeout(r, 500));
+    await sendNow(`policy cmd timeout ${TIMEOUT_MS}\n`);
+  } catch (e) {
+    setStatus('연결 실패: ' + e.message);
+  }
+  updateButtons();
+}
+
+function updateButtons() {
+  const c = !!rx;
+  $('btnConn').textContent = c ? '끊기' : '연결';
+  $('btnConn').className = c ? 'on' : '';
+  $('btnStream').textContent = streaming ? '전송 중 (20 Hz)' : '전송 꺼짐';
+  $('btnStream').className = streaming ? 'on' : '';
+}
+
+$('btnConn').onclick = connect;
+$('btnStream').onclick = () => {
+  if (!rx) return;
+  streaming = !streaming;
+  if (streaming) { st = { sent: 0, skipped: 0, err: 0, latSum: 0, latMax: 0, latN: 0, rxBytes: st.rxBytes, t0: performance.now(), lastErr: '' }; sendTimes = []; }
+  updateButtons();
+};
+$('btnInfo').onclick = () => sendNow('policy info\n');
+$('btnStop').onclick = async () => { stickX = stickY = 0; await sendNow('policy stop\n'); };
+for (const id of ['velMax', 'yawMax']) {
+  $(id).oninput = () => { $(id + 'V').textContent = parseFloat($(id).value).toFixed(2); };
+}
+
+// thumbstick
+const pad = $('pad'), knob = $('knob');
+const R = 150, KR = 45;
+function moveKnob(x, y) {        // x, y in -1..1
+  knob.style.left = (R - KR + x * (R - KR)) + 'px';
+  knob.style.top  = (R - KR - y * (R - KR)) + 'px';
+}
+function stickFrom(ev) {
+  const r = pad.getBoundingClientRect();
+  const t = ev.touches ? ev.touches[0] : ev;
+  let x = (t.clientX - r.left - R) / (R - KR);
+  let y = -(t.clientY - r.top - R) / (R - KR);
+  const m = Math.hypot(x, y);
+  if (m > 1) { x /= m; y /= m; }
+  stickX = x; stickY = y; moveKnob(x, y);
+}
+function release() { stickX = stickY = 0; moveKnob(0, 0); }
+pad.addEventListener('touchstart', e => { e.preventDefault(); stickFrom(e); });
+pad.addEventListener('touchmove',  e => { e.preventDefault(); stickFrom(e); });
+pad.addEventListener('touchend',   e => { e.preventDefault(); release(); });
+pad.addEventListener('touchcancel', release);
+let mouseDown = false;
+pad.addEventListener('mousedown', e => { mouseDown = true; stickFrom(e); });
+window.addEventListener('mousemove', e => { if (mouseDown) stickFrom(e); });
+window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; release(); } });
+
+setInterval(tick, PERIOD_MS);
+setInterval(showStats, 250);
+updateButtons();
+$('velMaxV').textContent = '0.00';
+</script>
+</body>
+</html>

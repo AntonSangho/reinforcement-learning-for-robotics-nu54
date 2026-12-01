@@ -155,6 +155,12 @@ bool cliOpen(uint8_t ch, uint32_t baud)
   return cli_node.is_open;
 }
 
+// 입력 중이던 줄을 버린다. cli 채널을 바꿀 때 다른 채널의 반쪽 줄이 섞이지 않게 (cli_mgr).
+void cliLineReset(void)
+{
+  cliLineClean(&cli_node);
+}
+
 void cliBegin(void)
 {
   if (cli_node.is_open)

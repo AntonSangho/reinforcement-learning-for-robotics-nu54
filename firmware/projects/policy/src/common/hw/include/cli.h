@@ -58,6 +58,7 @@ void cliShowCursor(bool visibility);
 void cliMoveUp(uint8_t y);
 void cliMoveDown(uint8_t y);
 void cliBegin(void);
+void cliLineReset(void);
 
 #endif
 

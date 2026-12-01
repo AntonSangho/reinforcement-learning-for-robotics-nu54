@@ -1,0 +1,40 @@
+
+cli# policy info
+model phase5, mode dry, last stop -
+vel avg 4 (20 ms)
+step 12123, overrun 0, imu fail 0 (run max 0)
+period 4346 ~ 5432 us, work max 2130 us
+
+cli# ble info
+init      : True
+name      : NU54-BAL
+connected : True
+  interval: 30.00 ms
+  latency : 0
+  timeout : 4000 ms
+  phy     : tx 1, rx 1
+  data len: tx 123, rx 123
+adv       : stopped
+service   : 1
+  nus
+    mtu   : 244
+    rx    : 38617 bytes
+    tx    : 135396 bytes, 2372 pkt, 0 drop
+
+cli# ble info
+init      : True
+name      : NU54-BAL
+connected : True
+  interval: 30.00 ms
+  latency : 0
+  timeout : 4000 ms
+  phy     : tx 1, rx 1
+  data len: tx 123, rx 123
+adv       : stopped
+service   : 1
+  nus
+    mtu   : 244
+    rx    : 65410 bytes
+    tx    : 228652 bytes, 4083 pkt, 0 drop
+
+cli# 
