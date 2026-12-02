@@ -1,0 +1,43 @@
+nu54-cmd-phase-12-ramp01: loaded /workspace/nu54/05-command-conditioning/results/phase10/best_model.cleanrl_model, sigma_vel = 0.025 (phase 10: 0.025), position_penalty_coef = 0.05 (phase 10: 0.05), cmd_resample_prob = 0.001 (phase 10: 0.005)
+Run name: BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358
+TensorBoard: http://localhost:6006/#scalars&regexFilter=nu54-cmd-phase-12-ramp01
+Checkpoint saved to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/checkpoint_iter0050.cleanrl_model
+New best model saved (mean_return=25845.05) to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/best_model.cleanrl_model
+Checkpoint saved to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/checkpoint_iter0100.cleanrl_model
+Checkpoint saved to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/checkpoint_iter0150.cleanrl_model
+Checkpoint saved to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/checkpoint_iter0200.cleanrl_model
+Final model saved to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/nu54-cmd-phase-12-ramp01_final.cleanrl_model
+Best model mean return: 25845.05, saved to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/best_model.cleanrl_model
+Best model: runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/best_model.cleanrl_model
+Final model: runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/nu54-cmd-phase-12-ramp01_final.cleanrl_model
+Best mean return: 25845.05
+Exported charts_metrics.csv (5 metrics, 506 steps)
+Exported losses_metrics.csv (7 metrics, 244 steps)
+/workspace/software/rl/ppo_trainer.py:381: UserWarning: # 'dynamic_axes' is not recommended when dynamo=True, and may lead to 'torch._dynamo.exc.UserError: Constraints violated.' Supply the 'dynamic_shapes' argument instead if export is unsuccessful.
+  torch.onnx.export(
+W1201 12:09:16.025000 1186 torch/onnx/_internal/exporter/_registration.py:110] torchvision is not installed. Skipping torchvision::nms
+W1201 12:09:16.026000 1186 torch/onnx/_internal/exporter/_registration.py:110] torchvision is not installed. Skipping torchvision::roi_align
+W1201 12:09:16.027000 1186 torch/onnx/_internal/exporter/_registration.py:110] torchvision is not installed. Skipping torchvision::roi_pool
+[torch.onnx] Obtain model graph for `Sequential([...]` with `torch.export.export(..., strict=False)`...
+[torch.onnx] Obtain model graph for `Sequential([...]` with `torch.export.export(..., strict=False)`... ✅
+[torch.onnx] Run decompositions...
+/opt/pyenv/versions/3.12.15/lib/python3.12/copyreg.py:99: FutureWarning: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+  return cls.__new__(cls, *args)
+[torch.onnx] Run decompositions... ✅
+[torch.onnx] Translate the graph into ONNX...
+[torch.onnx] Translate the graph into ONNX... ✅
+[torch.onnx] Optimize the ONNX graph...
+[torch.onnx] Optimize the ONNX graph... ✅
+Actor exported to ONNX: runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/actor.onnx
+Weights found:
+  0.weight: shape=(48, 6), dtype=float32
+  0.bias: shape=(48,), dtype=float32
+  2.weight: shape=(48, 48), dtype=float32
+  2.bias: shape=(48,), dtype=float32
+  4.weight: shape=(2, 48), dtype=float32
+  4.bias: shape=(2,), dtype=float32
+C header written to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358/actor.h
+  Layers:  3
+  Obs:     6
+  Actions: 2
+Exported actor to runs/BalanceBot-v0__nu54-cmd-phase-12-ramp01__42__1796126358
