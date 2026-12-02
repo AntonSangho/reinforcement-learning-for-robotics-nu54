@@ -50,6 +50,7 @@
 
 
 static bool    is_init = false;
+static uint8_t dlpf_cfg = IMU_DLPF_CFG;          // 런타임 값 (imu dlpf 로 바꿈, 리셋하면 기본값)
 static int16_t raw[7];                          // ax ay az temp gx gy gz
 static int32_t gyro_bias[3];                    // raw 단위
 static const int32_t accel_offset_mg[3] = IMU_ACCEL_OFFSET_MG;
@@ -80,7 +81,7 @@ bool imuInit(void)
   if (ret)
   {
     k_msleep(10);
-    ret = i2cWriteByte(IMU_I2C_CH, IMU_I2C_ADDR, REG_CONFIG,       IMU_DLPF_CFG,       IMU_I2C_TIMEOUT);
+    ret = i2cWriteByte(IMU_I2C_CH, IMU_I2C_ADDR, REG_CONFIG,       dlpf_cfg,           IMU_I2C_TIMEOUT);
   }
   if (ret) ret = i2cWriteByte(IMU_I2C_CH, IMU_I2C_ADDR, REG_SMPLRT_DIV,   IMU_SMPLRT_DIV,     IMU_I2C_TIMEOUT);
   if (ret) ret = i2cWriteByte(IMU_I2C_CH, IMU_I2C_ADDR, REG_GYRO_CONFIG,  IMU_GYRO_FS_SEL << 3,  IMU_I2C_TIMEOUT);
@@ -215,7 +216,7 @@ void cliImu(cli_args_t *args)
 
     cliPrintf("init %d, addr 0x%02X, i2c err %u\n", is_init, IMU_I2C_ADDR, (unsigned)i2cGetErrCount(IMU_I2C_CH));
     cliPrintf("dlpf %d, div %d (%d Hz), gyro fs %d, accel fs %d\n",
-              IMU_DLPF_CFG, IMU_SMPLRT_DIV, 1000 / (1 + IMU_SMPLRT_DIV), IMU_GYRO_FS_SEL, IMU_ACCEL_FS_SEL);
+              dlpf_cfg, IMU_SMPLRT_DIV, 1000 / (1 + IMU_SMPLRT_DIV), IMU_GYRO_FS_SEL, IMU_ACCEL_FS_SEL);
     cliPrintf("gyro bias raw %d %d %d\n", (int)gyro_bias[0], (int)gyro_bias[1], (int)gyro_bias[2]);
     if (imuUpdate())
     {
@@ -262,6 +263,27 @@ void cliImu(cli_args_t *args)
     ret = true;
   }
 
+  // 실험용 (Issue #13 세션 34): DLPF 1~6 만 (내부 샘플 1 kHz 라서 출력 200 Hz 가 그대로)
+  //   1: 188 Hz 지연 약 2.0 ms, 2: 98 Hz 3.0 ms, 3: 42 Hz 4.8 ms(기본), 4: 20 Hz 8.3 ms, 5: 10 Hz 13.8 ms, 6: 5 Hz 19.0 ms
+  if (args->argc == 2 && args->isStr(0, "dlpf") == true)
+  {
+    int32_t v = args->getData(1);
+
+    if (v >= 1 && v <= 6 && is_init)
+    {
+      if (i2cWriteByte(IMU_I2C_CH, IMU_I2C_ADDR, REG_CONFIG, (uint8_t)v, IMU_I2C_TIMEOUT))
+      {
+        dlpf_cfg = (uint8_t)v;
+        cliPrintf("dlpf %d\n", (int)v);
+      }
+      else
+        cliPrintf("dlpf write fail\n");
+    }
+    else
+      cliPrintf("dlpf 1..6\n");
+    ret = true;
+  }
+
   if (args->argc == 1 && args->isStr(0, "clear") == true)
   {
     imuClearBias();
@@ -275,6 +297,7 @@ void cliImu(cli_args_t *args)
     cliPrintf("imu info\n");
     cliPrintf("imu read\n");
     cliPrintf("imu watch time_ms\n");
+    cliPrintf("imu dlpf 1..6\n");
     cliPrintf("imu cal\n");
     cliPrintf("imu clear\n");
   }
