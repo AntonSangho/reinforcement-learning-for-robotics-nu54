@@ -20,6 +20,7 @@ class Nu54Link extends ChangeNotifier {
   static const period = Duration(milliseconds: 50); // 20 Hz
   static const timeoutMs = 300; // 앱이 조용해지면 보드가 cmd를 0으로
   static const offsetDeg = -12.5; // 실물 균형점 (RAM 값이라 연결할 때마다 보낸다)
+  static const vholdMax = 0.08; // 바깥 속도 PI의 목표 속도 상한 [m/s] (cmd 1 = 이 값, RAM이라 연결할 때마다 보낸다)
 
   final _ble = FlutterReactiveBle();
   StreamSubscription<DiscoveredDevice>? _scanSub;
@@ -33,7 +34,8 @@ class Nu54Link extends ChangeNotifier {
 
   // 스틱: -1..1, y 위 = +
   double stickX = 0, stickY = 0;
-  double velMax = 0.3, yawMax = 0.5;
+  double velMax = 1.0, yawMax = 0.5;
+  double yawTrim = 0.01; // 스틱과 무관하게 더하는 요 보정 (정책에 방향 유지가 없어 오른쪽으로 돌아서)
   bool streaming = false;
   int mtu = 23;
 
@@ -47,7 +49,7 @@ class Nu54Link extends ChangeNotifier {
 
   /// 현재 보내는 명령값. 스틱 오른쪽 = 오른쪽 회전 = yaw 음수.
   /// `0.0 -`로 음의 0(-0.00)이 나오지 않게 한다.
-  (double, double) get cmd => (stickY * velMax, 0.0 - stickX * yawMax);
+  (double, double) get cmd => (stickY * velMax, 0.0 - stickX * yawMax + yawTrim);
 
   int get rate {
     final now = DateTime.now();
@@ -138,13 +140,19 @@ class Nu54Link extends ChangeNotifier {
       final a = await _sendConfirmed('policy cmd timeout $timeoutMs\n', 'timeout $timeoutMs');
       final off = offsetDeg.toStringAsFixed(1);
       final b = await _sendConfirmed('policy offset $off\n', 'offset $off');
+      // 바깥 속도 루프: cmd가 목표 속도가 되어 놓으면 멈춤 (없으면 정책이 뒤로 흐른다, 세션 36)
+      final c = await _sendConfirmed('policy vhold on\n', 'vhold on');
+      final vm = vholdMax.toStringAsFixed(3);
+      final d = await _sendConfirmed('policy vhold vmax $vm\n', 'vmax $vm');
       if (state != LinkState.connected) return;
       sent = 0;
       err = 0;
       _sendTimes.clear();
       streaming = true;
       _timer = Timer.periodic(period, (_) => _tick());
-      _set(a && b ? '연결됨: 전송 중 (20 Hz)' : '연결됨: 설정 확인 실패 (offset/timeout)');
+      _set(a && b && c && d
+          ? '연결됨: 전송 중 (20 Hz)'
+          : '연결됨: 설정 확인 실패 (offset/timeout/vhold)');
     } else if (u.connectionState == DeviceConnectionState.disconnected) {
       _teardown('끊김');
     }
@@ -223,6 +231,11 @@ class Nu54Link extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setYawTrim(double v) {
+    yawTrim = v;
+    notifyListeners();
+  }
+
   void setYawMax(double v) {
     yawMax = v;
     notifyListeners();
@@ -232,6 +245,12 @@ class Nu54Link extends ChangeNotifier {
   Future<void> stopPolicy() async {
     setStick(0, 0);
     await sendNow('policy stop\n');
+  }
+
+  /// 넘어진 뒤 safety 잠금을 푼다 (이걸 해야 로봇 버튼으로 다시 시작된다). 모터는 켜지 않는다.
+  Future<void> resetSafety() async {
+    final ok = await sendNow('safety reset\n');
+    _set(ok ? 'safety reset 보냄 (로봇을 세워 버튼으로 시작)' : 'safety reset 전송 실패');
   }
 
   /// 앱이 가려지면 전송을 끄고 스틱을 0으로 (보드는 cmd timeout으로 0이 된다).

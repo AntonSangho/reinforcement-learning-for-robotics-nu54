@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'nu54_link.dart';
 
+/// pubspec.yaml의 version과 같게 유지한다 (화면 하단에 표시).
+const appVersion = '1.2.0+3';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -82,7 +85,18 @@ class _StickPageState extends State<StickPage> with WidgetsBindingObserver {
                       child: Text(connected ? '끊기' : (busy ? '연결 중...' : '연결')),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: connected ? link.resetSafety : null,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: const Color(0xFF3366AA),
+                      ),
+                      child: const Text('RESET', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton(
                       onPressed: connected ? link.stopPolicy : null,
@@ -100,6 +114,7 @@ class _StickPageState extends State<StickPage> with WidgetsBindingObserver {
               const SizedBox(height: 8),
               _slider('vel 최대', link.velMax, link.setVelMax),
               _slider('yaw 최대', link.yawMax, link.setYawMax),
+              _slider('yaw 보정', link.yawTrim, link.setYawTrim, min: -0.2, max: 0.2, divisions: 40),
               const Spacer(),
               Text(
                 'vel ${v.toStringAsFixed(2)}   yaw ${y.toStringAsFixed(2)}',
@@ -114,6 +129,11 @@ class _StickPageState extends State<StickPage> with WidgetsBindingObserver {
                     : '',
                 style: const TextStyle(fontSize: 13, fontFamily: 'monospace', color: Color(0xFF99CC99)),
               ),
+              const SizedBox(height: 4),
+              const Text(
+                'NU54 RC v$appVersion',
+                style: TextStyle(fontSize: 12, color: Colors.white38),
+              ),
             ],
           ),
         ),
@@ -121,12 +141,13 @@ class _StickPageState extends State<StickPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _slider(String label, double value, ValueChanged<double> onChanged) {
+  Widget _slider(String label, double value, ValueChanged<double> onChanged,
+      {double min = 0, double max = 1, int divisions = 20}) {
     return Row(
       children: [
         SizedBox(width: 72, child: Text(label)),
         Expanded(
-          child: Slider(value: value, min: 0, max: 1, divisions: 20, onChanged: onChanged),
+          child: Slider(value: value, min: min, max: max, divisions: divisions, onChanged: onChanged),
         ),
         SizedBox(width: 40, child: Text(value.toStringAsFixed(2))),
       ],
