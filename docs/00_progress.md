@@ -478,3 +478,16 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
   - 재시험: 보드 `pitch offset -12.5 deg`, `timeout 300 ms`, 스틱 위 → `cmd vel 0.30`, 왼쪽 → `cmd yaw +0.48` (adb `input swipe`로 누른 채 시리얼 `policy info`)
 - **못 한 것**: 앱으로 **실물 RUN 조종** (바닥), 앱 background/끊김 때 보드 쪽 timeout 동작, Android 12+ 권한 흐름 (Android 9만 시험), 릴리스 빌드
 - 회고: [retros/2026-12-02_session31_flutter-app.md](retros/2026-12-02_session31_flutter-app.md)
+
+### 2026-12-02 — 실물 PID 모드: 10 Hz 떨림은 RL 때문인가 (Issue #13, 세션 32)
+
+- 요청 (사용자): Instructables Arduino 밸런스 로봇이 덜 떠는 게 RL 때문인지 → 그 로봇은 손 튜닝 각도 PID(엔코더 없음)라 답하고, **실물에 PID 모드를 넣어 비교**. 사용자 추가: 칼만 필터·팀원 방식 자동 영점(ESP32, 같은 모터)
+- **펌웨어** `firmware/projects/policy`: `policy pid on|off|gain|wheel|imax` (u = kp·θ + ki·∫θ + kd·θ' + kx·바퀴 각 + kv·바퀴 속도, 같은 관측·5 ms 루프), `policy est comp|kalman|q` (TKJ 2상태 칼만), `policy azero`, `policy offset cal`. 칼만 바이어스 보호(|자이로| > 200 dps·|각| > 45° 게이트, RUN 시작 |bias| > 1°/s면 0). FLASH 272768 B, J-Link 플래시 Verify OK
+- **도구**: `firmware/scripts/policy_pid_sweep.sh <prefix> <초> "<kp> <ki> <kd> [<kx> <kv>]" ...` (게인마다 버튼 RUN 하나, fdump·dump 자동 저장, 게인이 안 들어가면 `policy stop` 뒤 재시도·중단), 시뮬레이션 `sim_pid_azero.py`·`sim_pid_wheel.py`
+- **실물 결과** (영점 cal −6.15°, 자세한 표는 `experiments.md` 세션 32):
+  - 각도만(kv 0): kp 15~50 모두 1~3 s에 앞으로 달려 나감. **떨림 경계는 kd 0.2~0.3** (kd ≤ 0.2 없음, 0.3·0.5 10~12 Hz), kp 25·kd 0.05는 안 떪
+  - 바퀴 항 `wheel 0.05 0.07` + `15 15 0.2`: **20 s 섬** (앞으로 0.4~0.5 m 간 뒤 멈춤), ki 0도 섬. 대신 10 Hz 성분이 생김
+  - 같은 날 비교 (6~13 Hz 대역 rate rms): **sel 5 정책 0.81~0.86 · PID comp 0.23~0.60 · PID kalman 0.70~0.81**. 사용자 관찰도 같음 ("정책은 떨림이 더 커 보였다", "kalman은 선 뒤로 떨림이 심해짐"). 봉우리는 정책·PID 모두 10 Hz
+  - 칼만 바이어스는 포화 없이도 흐름 (들어 올림 1.2 s에 +10°/s, 균형 21 s에 −1.4°/s, 참값 −0.17°/s, gated 0)
+- **사고**: 20 s CLI 정지 순간 버튼이 눌려 RUN이 새로 시작 → 기록 덮임(F1 첫 시도), 저장 중 버튼 → dump 16줄에서 끊김(P2kf). 넘어진 뒤 mode가 OFF가 아니라 `pid gain`이 거부(C4) → 스크립트 수정
+- 회고: [retros/2026-12-02_session32_pid-vs-policy.md](retros/2026-12-02_session32_pid-vs-policy.md)

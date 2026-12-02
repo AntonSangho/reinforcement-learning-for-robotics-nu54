@@ -1,0 +1,65 @@
+# 20 s, 3 seeds, AZ_MAX 10 deg. rate = deg per wheel rad. pitch° = max true |pitch|, drift = max distance, v = last 5 s mean velocity
+controller         condition     | result             pitch° drift m  v cm/s  |act|
+PD 25/1            none          | all up                2.5    0.21    +0.2   0.16
+PD 25/1            push 0.5 N    | all up                2.5    0.23    +0.4   0.17
+PD 25/1            offset -0.05  | 3/3 fall @1.7s       36.8    0.36    +nan   0.57
+PD 25/1            offset +0.05  | 3/3 fall @1.3s       41.0    0.32    +nan   0.77
+PD 25/1            offset -0.1   | 3/3 fall @1.1s       40.5    0.24    +nan   0.78
+PD 25/1            offset +0.1   | 3/3 fall @0.9s       45.7    0.22    +nan   0.89
+
+PD 25/1 az 0.05    none          | all up                2.6    0.18    -0.1   0.17
+PD 25/1 az 0.05    push 0.5 N    | all up                2.6    0.18    -0.7   0.17
+PD 25/1 az 0.05    offset -0.05  | 3/3 fall @1.8s       36.5    0.38    +nan   0.55
+PD 25/1 az 0.05    offset +0.05  | 3/3 fall @1.3s       40.8    0.32    +nan   0.77
+PD 25/1 az 0.05    offset -0.1   | 3/3 fall @1.0s       39.9    0.24    +nan   0.78
+PD 25/1 az 0.05    offset +0.1   | 3/3 fall @0.9s       45.4    0.22    +nan   0.89
+
+PD 25/1 az 0.1     none          | all up                2.6    0.13    +0.1   0.17
+PD 25/1 az 0.1     push 0.5 N    | all up                2.6    0.15    -0.2   0.17
+PD 25/1 az 0.1     offset -0.05  | 3/3 fall @1.8s       36.5    0.39    +nan   0.58
+PD 25/1 az 0.1     offset +0.05  | 3/3 fall @1.3s       40.3    0.33    +nan   0.77
+PD 25/1 az 0.1     offset -0.1   | 3/3 fall @1.1s       40.0    0.24    +nan   0.79
+PD 25/1 az 0.1     offset +0.1   | 3/3 fall @0.9s       44.3    0.22    +nan   0.89
+
+PD 25/1 az 0.2     none          | all up                2.6    0.11    +0.2   0.16
+PD 25/1 az 0.2     push 0.5 N    | all up                2.6    0.11    -0.1   0.16
+PD 25/1 az 0.2     offset -0.05  | 3/3 fall @1.9s       36.5    0.43    +nan   0.60
+PD 25/1 az 0.2     offset +0.05  | 3/3 fall @1.4s       40.0    0.34    +nan   0.79
+PD 25/1 az 0.2     offset -0.1   | 3/3 fall @1.1s       40.7    0.25    +nan   0.80
+PD 25/1 az 0.2     offset +0.1   | 3/3 fall @0.9s       44.3    0.22    +nan   0.89
+
+PD 25/1 az 0.5     none          | 1/3 fall @13.6s      34.4    0.19    -0.0   0.24
+PD 25/1 az 0.5     push 0.5 N    | all up                2.9    0.09    +0.3   0.18
+PD 25/1 az 0.5     offset -0.05  | 3/3 fall @4.0s       34.0    0.61    +nan   0.64
+PD 25/1 az 0.5     offset +0.05  | 3/3 fall @1.6s       39.3    0.42    +nan   0.84
+PD 25/1 az 0.5     offset -0.1   | 3/3 fall @1.1s       40.5    0.26    +nan   0.82
+PD 25/1 az 0.5     offset +0.1   | 3/3 fall @0.9s       44.1    0.23    +nan   0.92
+
+PD 25/1 az -0.1 (wrong) none          | 3/3 fall @5.7s       35.7    0.87    +nan   0.34
+PD 25/1 az -0.1 (wrong) push 0.5 N    | 3/3 fall @5.9s       36.4    0.93    +nan   0.35
+PD 25/1 az -0.1 (wrong) offset -0.05  | 3/3 fall @1.7s       37.3    0.35    +nan   0.56
+PD 25/1 az -0.1 (wrong) offset +0.05  | 3/3 fall @1.3s       40.6    0.31    +nan   0.75
+PD 25/1 az -0.1 (wrong) offset -0.1   | 3/3 fall @1.0s       40.6    0.24    +nan   0.78
+PD 25/1 az -0.1 (wrong) offset +0.1   | 3/3 fall @0.9s       47.5    0.22    +nan   0.89
+
+PD 25/1 kx 0.044   none          | all up                2.6    0.13    +0.3   0.16
+PD 25/1 kx 0.044   push 0.5 N    | all up                2.6    0.13    +0.3   0.16
+PD 25/1 kx 0.044   offset -0.05  | 3/3 fall @1.8s       36.5    0.39    +nan   0.58
+PD 25/1 kx 0.044   offset +0.05  | 3/3 fall @1.3s       39.9    0.33    +nan   0.77
+PD 25/1 kx 0.044   offset -0.1   | 3/3 fall @1.1s       40.0    0.24    +nan   0.79
+PD 25/1 kx 0.044   offset +0.1   | 3/3 fall @0.9s       44.3    0.22    +nan   0.89
+
+PD 25/1 az0.1 kv0.03 none          | all up                2.6    0.11    +0.3   0.16
+PD 25/1 az0.1 kv0.03 push 0.5 N    | all up                2.6    0.11    -0.4   0.16
+PD 25/1 az0.1 kv0.03 offset -0.05  | 3/3 fall @1.9s       36.5    0.44    +nan   0.61
+PD 25/1 az0.1 kv0.03 offset +0.05  | 3/3 fall @1.4s       39.7    0.35    +nan   0.79
+PD 25/1 az0.1 kv0.03 offset -0.1   | 3/3 fall @1.1s       40.5    0.26    +nan   0.81
+PD 25/1 az0.1 kv0.03 offset +0.1   | 3/3 fall @0.9s       44.9    0.23    +nan   0.89
+
+PID 25/10/1        none          | all up                2.6    0.12    -0.3   0.17
+PID 25/10/1        push 0.5 N    | all up                2.6    0.12    -0.1   0.17
+PID 25/10/1        offset -0.05  | 3/3 fall @1.8s       36.8    0.39    +nan   0.57
+PID 25/10/1        offset +0.05  | 3/3 fall @1.2s       41.2    0.32    +nan   0.78
+PID 25/10/1        offset -0.1   | 3/3 fall @1.0s       40.3    0.24    +nan   0.79
+PID 25/10/1        offset +0.1   | 3/3 fall @0.8s       44.1    0.21    +nan   0.90
+

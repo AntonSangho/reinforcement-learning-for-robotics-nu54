@@ -1,0 +1,51 @@
+# 20 s, 3 seeds, AZ_MAX 10 deg. rate = deg per wheel rad. pitch° = max true |pitch|, drift = max distance, v = last 5 s mean velocity
+controller         condition     | result             pitch° drift m  v cm/s  |act|
+PD 25/1            offset -0.01  | 1/3 fall @7.3s       33.3    1.30    +8.8   0.33
+PD 25/1            offset +0.01  | 3/3 fall @3.2s       35.9    0.78    +nan   0.61
+PD 25/1            offset -0.02  | 3/3 fall @4.0s       34.4    0.63    +nan   0.40
+PD 25/1            offset +0.02  | 3/3 fall @2.2s       38.1    0.54    +nan   0.67
+PD 25/1            offset -0.03  | 3/3 fall @3.0s       35.8    0.50    +nan   0.42
+PD 25/1            offset +0.03  | 3/3 fall @1.8s       37.4    0.45    +nan   0.71
+
+PD 25/1 az 0.2     offset -0.01  | all up                1.8    0.15    -0.0   0.11
+PD 25/1 az 0.2     offset +0.01  | all up                3.1    0.29    -1.5   0.24
+PD 25/1 az 0.2     offset -0.02  | 1/3 fall @8.6s       32.9    0.43    -0.5   0.26
+PD 25/1 az 0.2     offset +0.02  | 3/3 fall @5.4s       33.3    0.81    +nan   0.65
+PD 25/1 az 0.2     offset -0.03  | 3/3 fall @4.0s       35.7    0.82    +nan   0.54
+PD 25/1 az 0.2     offset +0.03  | 3/3 fall @2.3s       37.2    0.79    +nan   0.79
+
+PD 25/1 az 0.5     offset -0.01  | all up                2.7    0.10    +0.3   0.16
+PD 25/1 az 0.5     offset +0.01  | 1/3 fall @8.7s       33.5    0.22    -0.4   0.28
+PD 25/1 az 0.5     offset -0.02  | all up                2.5    0.18    +0.4   0.22
+PD 25/1 az 0.5     offset +0.02  | 3/3 fall @5.9s       39.7    0.31    +nan   0.51
+PD 25/1 az 0.5     offset -0.03  | 3/3 fall @5.4s       35.0    0.34    +nan   0.44
+PD 25/1 az 0.5     offset +0.03  | 3/3 fall @3.8s       32.2    0.44    +nan   0.60
+
+PD 50/1            offset -0.01  | all up                1.6    0.63    +3.2   0.21
+PD 50/1            offset +0.01  | all up                2.9    0.86    -2.8   0.21
+PD 50/1            offset -0.02  | 3/3 fall @6.3s       34.6    1.11    +nan   0.45
+PD 50/1            offset +0.02  | 3/3 fall @3.7s       36.8    1.17    +nan   0.72
+PD 50/1            offset -0.03  | 3/3 fall @3.9s       34.9    0.70    +nan   0.48
+PD 50/1            offset +0.03  | 3/3 fall @2.1s       38.9    0.56    +nan   0.73
+
+PD 50/1 az 0.2     offset -0.01  | all up                1.6    0.13    +0.3   0.16
+PD 50/1 az 0.2     offset +0.01  | all up                3.0    0.18    +0.2   0.16
+PD 50/1 az 0.2     offset -0.02  | all up                1.7    0.23    -0.4   0.16
+PD 50/1 az 0.2     offset +0.02  | all up                3.6    0.35    +0.2   0.15
+PD 50/1 az 0.2     offset -0.03  | all up                2.7    0.46    -0.6   0.17
+PD 50/1 az 0.2     offset +0.03  | 2/3 fall @9.8s       35.9    0.74    +0.2   0.54
+
+PD 50/1 az 0.5     offset -0.01  | all up                1.7    0.06    -0.0   0.16
+PD 50/1 az 0.5     offset +0.01  | all up                3.0    0.11    -0.2   0.15
+PD 50/1 az 0.5     offset -0.02  | all up                1.6    0.11    +0.0   0.15
+PD 50/1 az 0.5     offset +0.02  | all up                3.7    0.17    +0.0   0.16
+PD 50/1 az 0.5     offset -0.03  | all up                2.7    0.18    +0.1   0.16
+PD 50/1 az 0.5     offset +0.03  | 2/3 fall @9.3s       37.2    0.35    -0.5   0.47
+
+PD 50/1 az 1       offset -0.01  | all up                1.8    0.05    +0.1   0.16
+PD 50/1 az 1       offset +0.01  | all up                3.3    0.08    +0.4   0.16
+PD 50/1 az 1       offset -0.02  | all up                1.8    0.07    -0.1   0.15
+PD 50/1 az 1       offset +0.02  | all up                3.9    0.12    -0.1   0.16
+PD 50/1 az 1       offset -0.03  | all up                2.8    0.09    +0.1   0.16
+PD 50/1 az 1       offset +0.03  | 3/3 fall @6.5s       38.4    0.27    +nan   0.51
+
