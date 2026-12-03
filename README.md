@@ -32,6 +32,7 @@ MuJoCo 시뮬레이터에서 **강화학습(PPO)으로 학습한 정책**을 실
 | 4 | Domain Randomization | 🟡 | [#6](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/6) | — |
 | 5 | 명령(전진·후진·회전) 추가 | 🟡 | [#7](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/7) | — |
 | 6 | RC 밸런스 봇 (BLE + Flutter 앱) | 🟡 | [#8](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/8) | — |
+| 발표 | 팀 5분 발표 자료 (12-04) | 🟡 | [#14](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/14) | — |
 | 비교 | 실물 PID 모드: 10 Hz 떨림이 RL 정책 때문인지 가르기 (PID·칼만·자동 영점) | 🟡 | [#13](https://github.com/AntonSangho/reinforcement-learning-for-robotics-nu54/issues/13) | — |
 
 ⬜ 시작 전 · 🟡 진행 중 · ✅ 완료 · ⏭ 건너뜀 — 날짜별 기록과 다음 할 일: [docs/00_progress.md](docs/00_progress.md)

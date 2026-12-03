@@ -526,3 +526,22 @@ Part별 상태 요약은 [README 진행표](../README.md#진행-상황)에, 세�
 - 세션 36 (이어서) **앱 실물 RUN 4번** (`results/real/2026-12-02_s36_app1~4_*`, offset −12.5 + sel 5): 앱 연결·설정(offset −12.5, timeout 300)·스틱 cmd 도착 정상, 아침에 전진·후진이 안 된 것은 보드가 PID 모드(`cmd ignored`)였기 때문. 앱1 vel 최대 0.3은 흐름에 묻혀 전진 안 됨, 앱2 vel 최대 1.0은 끝까지 올릴 때만 +3~5 cm/s이고 놓으면 뒤로 밀림, **앱3·4 `policy vhold on` + vmax 0.08 m/s: 놓으면 멈추고 뒤로 안 밀림, 앱4에서 cmd 0.46 → 약 4 cm/s 전진(목표 3.7 cm/s와 일치) 후 0.3 m에서 정지**. 앱3에서 cmd_y 0인데 46 s에 약 17° 오른쪽으로 돎(좌우 바퀴 속도 차 적분, 정책에 방향 유지 없음). 다음: 앱에 vhold 켜기·요 보정(trim) 추가(리셋하면 vhold off라 앱이 보내야 함), 후진·좌우 확인, 펌웨어 기본값 여부 결정
 - 세션 36 (이어서) **앱 수정 후 RUN 5** (`2026-12-02_s36_app5_vholdapp_trim.txt`, 47 s, 앞서 버튼 실수 RUN은 `..._app5a_accidental_button_3s.txt`): 앱 `nu54_link.dart`가 연결할 때 `policy vhold on`·`vhold vmax 0.080`을 에코 확인으로 보내고(보드 RAM을 비운 뒤 연결해 `vhold on`·offset −12.5·timeout 300·yaw 0.02 도착 확인), 화면에 yaw 보정 슬라이더(−0.2~0.2) 추가, vel 최대 기본 1.0. **후진 됨** (cmd_v −0.2~−0.3 → 바퀴 −1.1 rad/s, 0.25 m 뒤로), **전진 됨** (cmd_v 0.3~0.55 → +0.6~1.1 rad/s), **좌우 됨** (cmd_y ±0.1 → 5 s에 ±26~63° 회전, 부호는 명령과 일치, +가 왼쪽). **요 보정 0.02는 과함**: 스틱을 놓은 첫 10 s에 +7° 왼쪽으로 돎(세션 36 RUN 3은 보정 없이 −3.7°/10 s) → 필요한 보정은 약 0.007, 앱 기본값을 0.01로 낮춤(미빌드). 한계: 손으로 잡은 시작, 한 번씩, 회전량은 바퀴 속도 차 적분 근사. 다음: 기본값 0.01 빌드·설치, 바닥 RUN 시연 영상, 앱 background 때 보드 timeout 동작, vhold 펌웨어 기본값 여부
 - 세션 36 (이어서) **앱 v1.2.0+3**: 화면 하단에 버전 표시, RESET 버튼(`safety reset` 전송, 모터는 안 켬). 보드가 `trip 1 (tip), lock 1`인 상태에서 앱 RESET → `trip 0, lock 0` 확인. 설명서 `docs/app-manual.md` 작성 (시연 전 준비·화면·사용 순서·한계·문제 해결). 시연은 2026-12-03 예정 → 전날 앱 1~2분 RUN 반복과 케이블 없는 연습 권장. 미확인: 앱 background 때 timeout, Android 12+ 권한, 긴 RUN
+
+### 2026-12-03 — 블로그 초안: 명령 학습부터 Flutter 앱 조종까지 (Part 5~6)
+
+- 지난 초안 3편(HW 브링업, PID 외란, sim-to-real)은 README에 게시 URL이 없음 → 게시했으면 URL을 진행표에 넣을 것
+- 초안 `blog/drafts/command-and-phone-control.md`(+ 붙여 넣기용 `.txt`, 약 6900자): 한 편으로 (사용자 결정). 명령 관측 2개·명령 크기·10단계 학습 → 실물 회전 됨·앞으로 흐름 → BLE 썸스틱 페이지·20 Hz 루프 영향·케이블 없는 U턴(출발점 3 cm)·BLE dump 수정 → 재학습 5번 효과 없음, 속도가 기울기 어긋남을 따름 → 펌웨어 offset −12.5°·후진 8.6 cm/s → vhold 바깥 속도 루프 → Flutter 앱(flutter_reactive_ble, 에코 확인, 21 Hz, RESET) → 바닥 RUN·yaw 보정. 링크는 커밋 `2cedc6c` 기준
+- PID 비교·10 Hz 떨림(세션 32~35)과 시뮬레이션 PD vs RL(세션 24)은 다음 글로 미룸 ("다음 계획"에 예고)
+- 그림 `docs/images/blog_progress_steps_5-6.svg·png` 추가 (1~4 완료, 5~6 이번 글). 사진·영상 자리 3곳(썸스틱 페이지, 앱 화면, 바닥 조종 영상)은 사용자가 채움
+- `/humanize-korean`은 아직 안 돌림
+
+### 2026-12-03 — 팀 5분 발표 자료 (Issue #14, 세션 37)
+
+- 요청 (사용자): 12-04 팀 진행 5분 스피치. 순서는 강화학습 설명 → 역할 분담과 진행 경험(분담 → 각자 진행, 수민 PID, 상호 RL) → sim-to-real 떨림. 형태는 슬라이드 + 대본, 영상은 균형 구간만 4배속, 실물 자료는 떨림 그래프만 (사용자 결정)
+- 영상 `workspace/nu54/02-balance-bot-with-ppo/results/video/sim_balance_4x.mp4`: `raw/2026-11-23 15-49-51.mp4`(세션 14 녹화)의 224~336 s에서 MuJoCo 창만 잘라 4배속, 28 s
+- 그래프 `workspace/nu54/05-command-conditioning/plot_talk_charts.py`(컨테이너, 나눔스퀘어 폰트를 `/tmp/fonts`로 복사) → `docs/images/talk-learning-curve.png`(1단계 에피소드 길이, 0.5 s → 30만~50만 step 급상승 → 85만 step 이후 50 s), `docs/images/talk-sim-vs-real-shake.png`(같은 sel 5 정책 2 s: 시뮬레이션 pitch sd 0.29°, 실물 runP3 sd 1.21° · 봉우리 9.5 Hz)
+- 슬라이드 7장 (claude.ai Slides): https://claude.ai/artifact/N9gCQF74GEyzNpTPYDMfkp — 발표자 노트에 대본. 대본 `blog/drafts/2026-12-04_team-5min-talk.md`·`.txt`(git 제외, 약 1420자, 말하기 약 4분 30초)
+- 채울 곳: 권준호 진행 내용(슬라이드 5 카드와 대본 `[ ]`). 리허설로 시간 재기는 사용자
+- 회고: [retros/2026-12-03_session37_team-talk.md](retros/2026-12-03_session37_team-talk.md)
+- 세션 37 (이어서, 12-04) **강화학습 설명을 6단계로 다시 구성** (사용자 요청): `raw/` 참고 화면 6장(강화학습 루프, CAD → 시뮬레이터, 관측·보상, 액터·크리틱, 배포, 도메인 랜덤화)을 덱 디자인의 한글 도식으로 다시 그림(스크린샷 대신 SVG + 글자). 2단계에는 우리 FreeCAD·MuJoCo 화면, 5·6단계에는 우리 로봇 값(C 헤더, 5 ms, 0.1~0.7 ms, IMU 영점·엔코더 계단). 순서: 표지 → 1~4단계 → 학습 결과(영상·그래프) → 5·6단계 → 팀 → 떨림 → 배운 점, 11장. 대본도 다시 씀 (약 1220자, 말로 약 3분 40초 + 영상·전환 11장)
+- 세션 37 (이어서, 12-04) **덱 마무리** (사용자 편집 + 댓글 요청): 팀 진행·배운 점 슬라이드를 사용자가 뺌 → 대본에서도 빼고 9장 끝에 배운 점 한 문장. 6장 영상 → 스크린샷, 표지는 팀원 로봇 포스터 한 장(`docs/images/talk-cover-poster.jpg`), 5장 캡션에 PPO(Proximal Policy Optimization, 근접 정책 최적화), 5장 대본에 크리틱 설명(점수를 미리 매기는 코치, 학습 때만 씀), 7장 대본에 크리틱을 버리는 이유, 끝에 "감사합니다" 10장. 10장, 대본 약 1350자·목표 약 4분 20초. 리허설은 아직
