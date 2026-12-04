@@ -7,8 +7,8 @@ import 'package:permission_handler/permission_handler.dart';
 
 /// 로봇(policy 펌웨어)과의 BLE NUS 연결과 20 Hz 명령 전송.
 /// 동작은 `phone_stick/index.html`(웹 썸스틱)과 같다.
-///   연결 → 알림 켬 → 0.5 s 뒤 `policy cmd timeout 300` → `policy offset <도>`
-///   → 50 ms마다 `policy cmd <vel> <yaw>\n`
+///   연결 → 알림 켬 → 0.5 s 뒤 `policy sel 5` → `policy cmd timeout 300` → `policy offset <도>`
+///   → `policy vhold on` → `policy vhold vmax <m/s>` (각각 보드 응답 확인) → 50 ms마다 `policy cmd <vel> <yaw>\n`
 enum LinkState { idle, scanning, connecting, connected }
 
 class Nu54Link extends ChangeNotifier {
@@ -137,22 +137,34 @@ class Nu54Link extends ChangeNotifier {
       // 구독이 실제로 켜진 시점을 알 수 없어서, 보드의 에코가 돌아올 때까지 재시도한다.
       await Future.delayed(const Duration(milliseconds: 500));
       if (state != LinkState.connected) return;
-      final a = await _sendConfirmed('policy cmd timeout $timeoutMs\n', 'timeout $timeoutMs');
+      // 확인 글자는 에코(보낸 줄)에는 없고 보드 응답에만 있는 것으로 고른다.
+      // CLI가 입력을 그대로 되돌려 보내서, 보낸 글자로 확인하면 거부("stop first")돼도 성공으로 보인다.
+      // 리셋하면 모델이 sel 2(명령 무시)로 돌아가므로 연결할 때마다 sel 5를 넣는다 (RUN 중이면 거부됨)
+      final s = await _sendConfirmed('policy sel 5\n', 'model phase5');
+      final a = await _sendConfirmed('policy cmd timeout $timeoutMs\n', 'timeout $timeoutMs ms');
       final off = offsetDeg.toStringAsFixed(1);
-      final b = await _sendConfirmed('policy offset $off\n', 'offset $off');
+      final b = await _sendConfirmed('policy offset $off\n', 'offset $off deg');
       // 바깥 속도 루프: cmd가 목표 속도가 되어 놓으면 멈춤 (없으면 정책이 뒤로 흐른다, 세션 36)
-      final c = await _sendConfirmed('policy vhold on\n', 'vhold on');
+      final c = await _sendConfirmed('policy vhold on\n', 'vhold on,');
       final vm = vholdMax.toStringAsFixed(3);
-      final d = await _sendConfirmed('policy vhold vmax $vm\n', 'vmax $vm');
+      final d = await _sendConfirmed('policy vhold vmax $vm\n', 'vmax $vm m/s');
       if (state != LinkState.connected) return;
       sent = 0;
       err = 0;
       _sendTimes.clear();
+      _rxText = '';
       streaming = true;
       _timer = Timer.periodic(period, (_) => _tick());
-      _set(a && b && c && d
+      final failed = [
+        if (!s) 'sel 5',
+        if (!a) 'timeout',
+        if (!b) 'offset',
+        if (!c) 'vhold',
+        if (!d) 'vmax',
+      ];
+      _set(failed.isEmpty
           ? '연결됨: 전송 중 (20 Hz)'
-          : '연결됨: 설정 확인 실패 (offset/timeout/vhold)');
+          : '설정 실패: ${failed.join(', ')} → 로봇 정지 후 다시 연결');
     } else if (u.connectionState == DeviceConnectionState.disconnected) {
       _teardown('끊김');
     }
@@ -216,6 +228,13 @@ class Nu54Link extends ChangeNotifier {
       lastErr = '$e';
     } finally {
       _inflight--;
+    }
+    // 보드가 cmd를 안 쓰는 모델이면 (sel 5가 아님) 화면에 알린다
+    if (_rxText.contains('ignored by this model')) {
+      _rxText = '';
+      message = '보드가 명령을 무시함 (sel 5 아님) → 로봇 정지 후 다시 연결';
+    } else if (_rxText.length > 1000) {
+      _rxText = _rxText.substring(_rxText.length - 100); // 알림 경계에서 잘린 글자를 남긴다
     }
     notifyListeners();
   }

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'nu54_link.dart';
 
 /// pubspec.yaml의 version과 같게 유지한다 (화면 하단에 표시).
-const appVersion = '1.2.0+3';
+const appVersion = '1.2.1+4';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
